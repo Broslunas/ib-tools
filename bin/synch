@@ -125,7 +125,7 @@ def parse(source):
         classes[name] = True
 
     # Keep class declarations in their original .cc order.
-    declarations.extend(item for _, item in sorted(class_declarations))
+    declarations.extend(class_declarations)
 
     # Common out-of-class definitions: ReturnType Class::method(args) qualifiers { ... }
     # and free functions. Complex declarators/templates are deliberately reported.
@@ -148,7 +148,7 @@ def parse(source):
         docs = preceding_doxygen(code, m.start())
         if owner:
             # Insert into the copied class declaration.
-            for i, item in enumerate(declarations):
+            for i, (position, item) in enumerate(declarations):
                 if re.search(r'\b' + re.escape(owner) + r'\b', item.split('{', 1)[0]):
                     member = decl.replace(owner + "::", "", 1)
                     lines = item.splitlines()
@@ -159,21 +159,23 @@ def parse(source):
                         previous = "\n".join(lines[:member_index])
                         if docs not in previous:
                             lines[member_index:member_index] = docs.splitlines()
-                            declarations[i] = "\n".join(lines)
+                            declarations[i] = (position, "\n".join(lines))
                     elif member_index is None:
                         item = item[:-2] + "\n  " + ((docs + "\n  ") if docs else "") + member + "\n};"
-                        declarations[i] = item
+                        declarations[i] = (position, item)
                     break
         else:
-            declarations.append((docs + "\n" if docs else "") + decl)
+            declarations.append((m.start(), (docs + "\n" if docs else "") + decl))
         body_end = matching(code, m.end() - 1)
         if body_end >= 0:
             covered.append((m.start(), body_end + 1))
 
     # Stable de-duplication and Doxygen for standalone declarations.
+    # Keep declarations in their source order, including free functions and
+    # classes. Class members are indented when the class is assembled above.
     unique = []
     seen = set()
-    for item in declarations:
+    for _, item in sorted(declarations, key=lambda entry: entry[0]):
         item = item.strip()
         if item not in seen:
             seen.add(item)

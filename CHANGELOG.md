@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.4
+- `synch` conserva el orden de las declaraciones según aparecen en el `.cc` y mantiene la sangría de los miembros de clase.
+
 ## 1.4.3
 - `synch` conserva el orden de las clases del `.cc` al generarlas en el `.h`.
 

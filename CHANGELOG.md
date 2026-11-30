@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.6
+- `synch` elimina los espacios antes de los puntos y coma de las declaraciones generadas.
+
 ## 1.4.5
 - `synch` deja una línea en blanco al inicio de las declaraciones generadas y mantiene los puntos y coma pegados a cada declaración.
 

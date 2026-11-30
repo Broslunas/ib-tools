@@ -176,6 +176,7 @@ def parse(source):
     unique = []
     seen = set()
     for _, item in sorted(declarations, key=lambda entry: entry[0]):
+        item = re.sub(r'[ \t]+;', ';', item)
         item = item.strip()
         if item not in seen:
             seen.add(item)

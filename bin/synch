@@ -71,6 +71,7 @@ def parse(source):
         source = source[:marker.start()] + source[stop:]
     code = strip_comments(source)
     declarations = []
+    class_declarations = []
     warnings = []
     classes = {}
     class_ranges = []
@@ -119,8 +120,12 @@ def parse(source):
         if cleaned:
             prefix = m.group(1) + " " + name + m.group(3).strip() + " {\n"
             docs = preceding_doxygen(code, m.start())
-            declarations.append((docs + "\n" if docs else "") + prefix + "  " + cleaned + "\n};")
+            declaration = (docs + "\n" if docs else "") + prefix + "  " + cleaned + "\n};"
+            class_declarations.append((m.start(), declaration))
         classes[name] = True
+
+    # Keep class declarations in their original .cc order.
+    declarations.extend(item for _, item in sorted(class_declarations))
 
     # Common out-of-class definitions: ReturnType Class::method(args) qualifiers { ... }
     # and free functions. Complex declarators/templates are deliberately reported.

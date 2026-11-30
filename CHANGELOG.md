@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.3
+- `synch` conserva el orden de las clases del `.cc` al generarlas en el `.h`.
+
 ## 1.4.2
 - `synch` conserva el comentario de cabecera, omite el `@file` del `.cc` y mejora la separación e indentación de las secciones de clase.
 

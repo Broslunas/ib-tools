@@ -50,6 +50,16 @@ class Example {
   int value_;
 };
 
+class Zulu {
+ public:
+  int z_;
+};
+
+class Alpha {
+ public:
+  int a_;
+};
+
 /** @brief Función pública de ejemplo. */
 int Demo() { return 1; }
 CC
@@ -75,6 +85,12 @@ python3 - <<'PY' && ok "separa e indenta secciones de clase" || mal "separa e in
 from pathlib import Path
 header = Path("demo.h").read_text()
 assert "  public:\n    void Run();\n\n  private:\n    int value_;" in header
+PY
+python3 - <<'PY' && ok "mantiene el orden de clases del .cc" || mal "mantiene el orden de clases del .cc"
+from pathlib import Path
+header = Path("demo.h").read_text()
+positions = [header.index(f"class {name} ") for name in ("Example", "Zulu", "Alpha")]
+assert positions == sorted(positions)
 PY
 
 echo "genmake -y"

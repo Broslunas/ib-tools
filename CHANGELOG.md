@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.1
+- `synch` deja las declaraciones directamente dentro de la guarda del encabezado, sin `#pragma region`.
+
 ## 1.4.0
 - Nuevo comando `synch`: actualiza declaraciones del `.h` desde el `.cc` y copia literalmente los comentarios Doxygen existentes.
 - `synch` conserva el contenido del `.h`, avisa sobre construcciones que no reconoce y ofrece exclusión con `// SYNCH: ignore`.

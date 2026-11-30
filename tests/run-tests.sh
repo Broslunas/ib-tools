@@ -26,7 +26,11 @@ prueba() { # prueba "descripción" comando...
 
 echo "Sintaxis"
 for f in "$raiz"/bin/* "$raiz/install.sh" "$raiz/completion/ib-tools.bash"; do
-  prueba "bash -n $(basename "$f")" bash -n "$f"
+  if head -n1 "$f" | grep -q 'python3'; then
+    prueba "sintaxis Python $(basename "$f")" python3 -c 'import pathlib, sys; compile(pathlib.Path(sys.argv[1]).read_text(), sys.argv[1], "exec")' "$f"
+  else
+    prueba "bash -n $(basename "$f")" bash -n "$f"
+  fi
 done
 
 echo "genmake -y"

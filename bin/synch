@@ -197,7 +197,7 @@ def main():
         date = datetime.date.today().strftime("%b %d %Y")
         guard = re.sub(r'\W', '_', header.stem.upper()) + "_H"
         old = f"/**\n * @file {header.name}\n * @author {author}\n * @date {date}\n * @brief\n */\n\n#ifndef {guard}\n#define {guard}\n\n#endif  // {guard}\n"
-    generated = START + "\n\n" + "\n\n".join(documented(d) for d in decls) + "\n\n" + END
+    generated = "\n\n".join(documented(d) for d in decls)
     pattern = re.compile(re.escape(START) + r"[\s\S]*?" + re.escape(END))
     old_pattern = re.compile(re.escape(OLD_START) + r"[\s\S]*?" + re.escape(OLD_END))
     if old_pattern.search(old):
@@ -205,11 +205,17 @@ def main():
     elif pattern.search(old):
         new = pattern.sub(lambda _: generated, old, count=1)
     else:
-        # Insert before the final include-guard terminator, or append if none exists.
+        # Without section markers, synch owns the include-guard body. Keep
+        # includes and replace its declarations so repeated runs stay stable.
+        guard = re.search(r'(?m)^#define\b[^\n]*\n', old)
         ends = list(re.finditer(r'^#endif\b.*$', old, re.M))
-        if ends:
-            pos = ends[-1].start()
-            new = old[:pos] + generated + "\n\n" + old[pos:]
+        if guard and ends and ends[-1].start() >= guard.end():
+            start, stop = guard.end(), ends[-1].start()
+            body = old[start:stop]
+            includes = re.findall(r'(?m)^[ \t]*#include\b[^\n]*(?:\n|$)', body)
+            prefix = "".join(includes)
+            content = ("\n" if prefix and generated else "") + generated
+            new = old[:start] + prefix + content + ("\n\n" if content else "\n") + old[stop:]
         else:
             new = old.rstrip() + "\n\n" + generated + "\n"
     if new != old:

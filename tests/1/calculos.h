@@ -9,8 +9,6 @@
 #define CALCULOS_H
 
 
-#pragma region SYNCH GENERATED DECLARATIONS
-
 /**
  * @brief Suma dos números enteros.
  * @param primer_numero Primer valor.
@@ -20,7 +18,5 @@ int Sumar(const int primer_numero, const int segundo_numero);
 
 /** @brief Duplica un valor real. */
 double Duplicar(const double valor);
-
-#pragma endregion SYNCH GENERATED DECLARATIONS
 
 #endif  // CALCULOS_H

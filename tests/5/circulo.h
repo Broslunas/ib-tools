@@ -11,10 +11,4 @@ class Circulo {
   double radio_;
 };
 
-#pragma region SYNCH GENERATED DECLARATIONS
-
-
-
-#pragma endregion SYNCH GENERATED DECLARATIONS
-
 #endif  // CIRCULO_H

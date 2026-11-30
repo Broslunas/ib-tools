@@ -8,8 +8,6 @@
 #ifndef ANIMAL_H
 #define ANIMAL_H
 
-#pragma region SYNCH GENERATED DECLARATIONS
-
 /** @brief Tipo base para animales. */
 class Animal {
   public:
@@ -31,7 +29,5 @@ class Perro: public Animal {
   /** @brief Emite el ladrido. */
  void Hablar() const override;
 };
-
-#pragma endregion SYNCH GENERATED DECLARATIONS
 
 #endif  // ANIMAL_H

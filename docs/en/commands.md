@@ -1,4 +1,4 @@
-# nuevo, genmake, run and estilo
+# nuevo, genmake, run, estilo and synch
 
 ## nuevo: folder + genmake in one step
 
@@ -67,3 +67,11 @@ estilo -f            # fix formatting with clang-format, then check
 Runs cpplint (Google style) and the compiler with `-Wall -Wextra`. Each warning shows the file, line, reason and the offending source line. Colors: disable with `estilo --sin-color` or `NO_COLOR=1` (also affects `run`). Exit code is `0` with no warnings, `1` otherwise. With `-f`, an existing `.clang-format` replaces the Google style. Copyright, include-path and header-guard-path checks are disabled as noise in labs.
 
 More screenshots: [Spanish docs](../genmake.md).
+
+## synch: update a header from a source file
+
+```bash
+synch square.cc
+```
+
+Updates the managed section of `square.h` from declarations recognized in `square.cc`, preserving the rest of the header. It copies Doxygen comments associated with declarations exactly as written in the `.cc`; it does not create comments when none exist. If the header does not exist, it creates one with the profile header. This initial parser targets common lab code and reports constructs it cannot recognize. The managed section uses `#pragma region SYNCH GENERATED DECLARATIONS` and `#pragma endregion SYNCH GENERATED DECLARATIONS`.

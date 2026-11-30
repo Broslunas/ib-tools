@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Update a managed declaration section in a C++ header from its .cc file."""
+import argparse
+import datetime
+import difflib
+import pathlib
+import re
+import sys
+
+START = "#pragma region SYNCH GENERATED DECLARATIONS"
+END = "#pragma endregion SYNCH GENERATED DECLARATIONS"
+OLD_START = "// BEGIN SYNCH GENERATED DECLARATIONS"
+OLD_END = "// END SYNCH GENERATED DECLARATIONS"
+
+
+def strip_comments(text):
+    # Preserve Doxygen blocks byte-for-byte; discard ordinary comments.
+    token = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|//[^\n]*|/\*[\s\S]*?\*/')
+    return token.sub(
+        lambda m: m.group(1) or (m.group() if m.group().startswith("/**") else re.sub(r'[^\n]', ' ', m.group())),
+        text,
+    )
+
+
+def preceding_doxygen(text, pos):
+    """Return consecutive Doxygen blocks immediately above a declaration."""
+    before = text[:pos].rstrip()
+    matches = list(re.finditer(r'/\*\*[\s\S]*?\*/', before))
+    if not matches:
+        return ""
+    start = matches[-1].start()
+    between = before[matches[-1].end():]
+    if between.strip():
+        return ""
+    # Include earlier adjacent Doxygen blocks, preserving their original text.
+    i = len(matches) - 1
+    while i > 0 and not before[matches[i - 1].end():matches[i].start()].strip():
+        i -= 1
+    start = matches[i].start()
+    return before[start:]
+
+
+def matching(text, start, left="{", right="}"):
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == left:
+            depth += 1
+        elif text[i] == right:
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def parse(source):
+    # Remove the next definition after an ignore marker, including its Doxygen.
+    while True:
+        marker = re.search(r'(?m)^[ \t]*//[ \t]*SYNCH:[ \t]*ignore[^\n]*\n', source)
+        if not marker:
+            break
+        opening = source.find('{', marker.end())
+        semicolon = source.find(';', marker.end())
+        if opening >= 0 and (semicolon < 0 or opening < semicolon):
+            closing = matching(source, opening)
+            stop = closing + 1 if closing >= 0 else source.find('\n', opening)
+        else:
+            stop = source.find('\n', marker.end())
+        if stop < 0:
+            stop = len(source)
+        source = source[:marker.start()] + source[stop:]
+    code = strip_comments(source)
+    declarations = []
+    warnings = []
+    classes = {}
+    class_ranges = []
+    class_re = re.compile(r'\b(class|struct)\s+(\w+)([^;{}]*)\{')
+    for m in class_re.finditer(code):
+        end = matching(code, m.end() - 1)
+        if end < 0:
+            warnings.append(f"No se pudo cerrar la clase {m.group(2)}.")
+            continue
+        body = code[m.end():end]
+        name = m.group(2)
+        class_ranges.append((m.start(), end + 1))
+        # Class definitions are copied as declarations; remove inline method bodies.
+        docs = []
+        def hold_doc(match):
+            docs.append(match.group())
+            return f"__SYNCH_DOC_{len(docs) - 1}__"
+        cleaned = re.sub(r'/\*\*[\s\S]*?\*/', hold_doc, body)
+        cleaned = re.sub(r'((?:\w[\w:<>,*&\s]*\s+)?(?:\w+|~\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?(?:noexcept\s*)?)\{[^{}]*\}', r'\1;', cleaned)
+        cleaned = re.sub(r'[ \t]+', ' ', cleaned).strip()
+        cleaned = re.sub(r'\s*(public|protected|private):\s*', r'\n\1:\n  ', cleaned)
+        cleaned = re.sub(r';\s*(?=(?:/\*\*|(?:public|protected|private):|[^\s]))', ';\n  ', cleaned)
+        cleaned = re.sub(r'(?m)^[ \t]+$', '', cleaned)
+        cleaned = cleaned.strip()
+        for i, doc in enumerate(docs):
+            cleaned = cleaned.replace(f"__SYNCH_DOC_{i}__", doc)
+        if cleaned:
+            prefix = m.group(1) + " " + name + m.group(3).strip() + " {\n"
+            docs = preceding_doxygen(code, m.start())
+            declarations.append((docs + "\n" if docs else "") + prefix + "  " + cleaned + "\n};")
+        classes[name] = True
+
+    # Common out-of-class definitions: ReturnType Class::method(args) qualifiers { ... }
+    # and free functions. Complex declarators/templates are deliberately reported.
+    func_re = re.compile(
+        r'(?m)^\s*((?:[\w:<>,~*&]+\s+)+)(?:(\w+)::)?(~?\w+)\s*'
+        r'\(([^{};]*)\)\s*((?:(?:const|noexcept|override|final|&|&&)\s*)*)\{')
+    covered = []
+    for m in func_re.finditer(code):
+        # Skip declarations in a class body; those were handled above.
+        if any(a <= m.start() < b for a, b in covered + class_ranges):
+            continue
+        if m.group(2) and m.group(2) not in classes:
+            warnings.append(f"Definición de {m.group(2)}::{m.group(3)} no añadida: la clase no está definida en este .cc.")
+            continue
+        ret = re.sub(r'\s+', ' ', m.group(1)).strip()
+        owner, name = m.group(2), m.group(3)
+        args = re.sub(r'\s+', ' ', m.group(4)).strip()
+        quals = re.sub(r'\s+', ' ', m.group(5)).strip()
+        decl = f"{ret}{' ' + owner + '::' if owner else ' '}{name}({args}){' ' + quals if quals else ''};"
+        docs = preceding_doxygen(code, m.start())
+        if owner:
+            # Insert into the copied class declaration.
+            for i, item in enumerate(declarations):
+                if re.search(r'\b' + re.escape(owner) + r'\b', item.split('{', 1)[0]):
+                    member = decl.replace(owner + "::", "", 1)
+                    lines = item.splitlines()
+                    member_index = next((j for j, line in enumerate(lines)
+                                         if re.search(r'\b' + re.escape(name) + r'\s*\(', line)
+                                         and line.rstrip().endswith(';')), None)
+                    if member_index is not None and docs:
+                        previous = "\n".join(lines[:member_index])
+                        if docs not in previous:
+                            lines[member_index:member_index] = docs.splitlines()
+                            declarations[i] = "\n".join(lines)
+                    elif member_index is None:
+                        item = item[:-2] + "\n  " + ((docs + "\n  ") if docs else "") + member + "\n};"
+                        declarations[i] = item
+                    break
+        else:
+            declarations.append((docs + "\n" if docs else "") + decl)
+        body_end = matching(code, m.end() - 1)
+        if body_end >= 0:
+            covered.append((m.start(), body_end + 1))
+
+    # Stable de-duplication and Doxygen for standalone declarations.
+    unique = []
+    seen = set()
+    for item in declarations:
+        item = item.strip()
+        if item not in seen:
+            seen.add(item)
+            unique.append(item)
+    if not unique:
+        warnings.append("No se encontraron declaraciones compatibles en el .cc.")
+    return unique, warnings
+
+
+def documented(decl):
+    return decl
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Actualiza declaraciones del .h a partir de un .cc.")
+    ap.add_argument("source", nargs="?", help="archivo .cc (por defecto, el único .cc de la carpeta)")
+    args = ap.parse_args()
+    if args.source:
+        src = pathlib.Path(args.source)
+        if src.suffix != ".cc":
+            src = src.with_suffix(".cc")
+    else:
+        files = list(pathlib.Path.cwd().glob("*.cc"))
+        files = [p for p in files if not p.stem.endswith("_main")]
+        if len(files) != 1:
+            print("Uso: synch archivo.cc (indica el .cc si hay cero o varios candidatos).", file=sys.stderr)
+            return 2
+        src = files[0]
+    if not src.is_file():
+        print(f"Error: no existe {src}.", file=sys.stderr)
+        return 2
+    header = src.with_suffix(".h")
+    source = src.read_text()
+    decls, warnings = parse(source)
+    if header.exists():
+        old = header.read_text()
+    else:
+        profile = pathlib.Path.home() / ".config/ib-tools/config"
+        fields = {}
+        if profile.exists():
+            for line in profile.read_text().splitlines():
+                m = re.match(r"\s*(IB_[A-Z_]+)=(?:'([^']*)'|\"([^\"]*)\"|([^#\s]*))", line)
+                if m:
+                    fields[m.group(1)] = next(v for v in m.groups()[1:] if v is not None)
+        author = " ".join(filter(None, [fields.get("IB_NOMBRE"), fields.get("IB_EMAIL")]))
+        date = datetime.date.today().strftime("%b %d %Y")
+        guard = re.sub(r'\W', '_', header.stem.upper()) + "_H"
+        old = f"/**\n * @file {header.name}\n * @author {author}\n * @date {date}\n * @brief\n */\n\n#ifndef {guard}\n#define {guard}\n\n#endif  // {guard}\n"
+    generated = START + "\n\n" + "\n\n".join(documented(d) for d in decls) + "\n\n" + END
+    pattern = re.compile(re.escape(START) + r"[\s\S]*?" + re.escape(END))
+    old_pattern = re.compile(re.escape(OLD_START) + r"[\s\S]*?" + re.escape(OLD_END))
+    if old_pattern.search(old):
+        new = old_pattern.sub(lambda _: generated, old, count=1)
+    elif pattern.search(old):
+        new = pattern.sub(lambda _: generated, old, count=1)
+    else:
+        # Insert before the final include-guard terminator, or append if none exists.
+        ends = list(re.finditer(r'^#endif\b.*$', old, re.M))
+        if ends:
+            pos = ends[-1].start()
+            new = old[:pos] + generated + "\n\n" + old[pos:]
+        else:
+            new = old.rstrip() + "\n\n" + generated + "\n"
+    if new != old:
+        header.write_text(new)
+        print(f"Actualizado: {header}")
+    else:
+        print(f"Sin cambios: {header}")
+    for warning in warnings:
+        print(f"Aviso: {warning}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

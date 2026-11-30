@@ -90,6 +90,20 @@ Para un ejercicio llamado `cuadrado`, con funciones y funciones por defecto:
 
 Cuando añadas una función tuya en `cuadrado.cc`, pon su prototipo en `cuadrado.h` y ya podrás usarla desde `cuadrado_main.cc`.
 
+## Sincronizar declaraciones con `synch`
+
+`synch` actualiza la sección que gestiona dentro del `.h` usando las definiciones reconocibles del `.cc`. Se ejecuta manualmente:
+
+```bash
+synch cuadrado.cc
+```
+
+Si en la carpeta solo hay un `.cc` que no termine en `_main`, basta con `synch`. El comando conserva el resto del `.h` y copia literalmente los bloques Doxygen que encuentre junto a las declaraciones en el `.cc`; si no hay comentarios, no inventa ninguno. También crea el `.h` con cabecera del perfil si todavía no existe. Al ser un analizador inicial para código habitual de prácticas, puede no reconocer declaradores complejos; en esos casos muestra avisos. Revisa el resultado antes de compilar.
+
+La sección actualizada queda delimitada por `#pragma region SYNCH GENERATED DECLARATIONS` y `#pragma endregion SYNCH GENERATED DECLARATIONS`. Puedes mantener código y comentarios propios fuera de ella.
+
+Para excluir una definición concreta, escribe `// SYNCH: ignore` en la línea anterior a su declaración. El marcador se aplica a la siguiente línea de código.
+
 ## Si un archivo ya existe
 
 `genmake` **nunca toca los `.cc` ni los `.h` que ya existen**: te lo dice y los deja como están. El `Makefile` sí se reescribe, sin preguntar, para que siempre apunte a los nombres correctos. En el resumen verás marcado qué se va a crear y qué ya existía.

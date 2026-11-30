@@ -16,6 +16,7 @@ Comandos para ahorrarte trabajo repetitivo en las prácticas de programación en
 | `genmake` | Crea el `Makefile`, el programa principal y, si quieres, un archivo de funciones con su `.h`. Te va preguntando paso a paso. |
 | `run` | Recompila desde cero y ejecuta el programa. Si no compila, no lo ejecuta. |
 | `estilo` | Revisa el estilo de Google (cpplint) y los avisos del compilador. Con `-f` corrige el formato solo. |
+| `synch` | Actualiza la sección gestionada del `.h` con declaraciones reconocidas en el `.cc`. |
 | `ib-config` | Muestra y cambia tu perfil: nombre, correo, universidad, centro, titulación, asignatura, curso e idioma. |
 | `ib-update` | Se actualiza a la última versión con un solo comando. |
 

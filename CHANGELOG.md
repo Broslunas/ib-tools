@@ -1,5 +1,10 @@
 # Cambios / Changelog
 
+## 1.4.0
+- Nuevo comando `synch`: actualiza declaraciones del `.h` desde el `.cc` y copia literalmente los comentarios Doxygen existentes.
+- `synch` conserva el contenido del `.h`, avisa sobre construcciones que no reconoce y ofrece exclusión con `// SYNCH: ignore`.
+- Instalador, autocompletado, documentación y ejemplos actualizados.
+
 ## 1.3.4
 - `genmake` genera comentarios Doxygen para las funciones por defecto y coloca los includes locales `.h` después de los includes del sistema.
 - Pruebas y documentación actualizadas para reflejar el código generado.

@@ -13,7 +13,7 @@
 set -euo pipefail
 
 REPO_RAW="https://raw.githubusercontent.com/Broslunas/ib-tools/main"
-COMANDOS=(genmake nuevo run estilo ib-config ib-update)
+COMANDOS=(genmake nuevo run estilo synch ib-config ib-update)
 
 bin="$HOME/.local/bin"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/ib-tools/config"
@@ -155,6 +155,7 @@ echo "  genmake [nombre]   crea Makefile y archivos del ejercicio, preguntando p
 echo "  nuevo <nombre>     crea la carpeta del ejercicio y lanza genmake dentro"
 echo "  run [args]         recompila y ejecuta el programa del Makefile"
 echo "  estilo [-f]        revisa (y con -f corrige) el estilo del código"
+echo "  synch [archivo.cc] actualiza el .h desde las definiciones del .cc"
 echo "  ib-config          cambia tu perfil (nombre, universidad, asignatura...)"
 echo "  ib-update          actualiza ib-tools a la última versión"
 if [[ "$nuevo_path" -eq 1 ]]; then

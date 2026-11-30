@@ -15,8 +15,10 @@ _ib_estilo() {
     COMPREPLY=($(compgen -f -X '!*.@(cc|h)' -- "$cur"))
   fi
 }
+_ib_synch() { _ib_opciones "-h --help"; COMPREPLY+=( $(compgen -f -X '!*.cc' -- "${COMP_WORDS[COMP_CWORD]}") ); }
 complete -F _ib_genmake genmake
 complete -F _ib_nuevo nuevo
 complete -F _ib_config ib-config
 complete -F _ib_update ib-update
 complete -F _ib_estilo estilo
+complete -F _ib_synch synch

@@ -1,0 +1,28 @@
+/** @brief Tipo base para animales. */
+class Animal {
+ public:
+  /** @brief Crea un animal con una edad. */
+  explicit Animal(const int edad);
+  /** @brief Destructor virtual. */
+  virtual ~Animal();
+  /** @brief Emite el sonido del animal. */
+  virtual void Hablar() const;
+
+ protected:
+  int edad_;
+};
+
+/** @brief Animal doméstico que ladra. */
+class Perro : public Animal {
+ public:
+  /** @brief Crea un perro con una edad. */
+  explicit Perro(const int edad);
+  /** @brief Emite el ladrido. */
+  void Hablar() const override;
+};
+
+void Animal::Hablar() const {}
+
+void Perro::Hablar() const {
+  // Implementación de ejemplo.
+}

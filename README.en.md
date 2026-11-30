@@ -16,6 +16,7 @@ Small commands that save you repetitive work in **C++** programming labs at any 
 | `genmake` | Creates the `Makefile`, the main program and, optionally, a functions file with its `.h`. Asks step by step. |
 | `run` | Rebuilds from scratch and runs the program. If it doesn't compile, it doesn't run. |
 | `estilo` | Checks Google style (cpplint) and compiler warnings. `-f` fixes formatting for you. |
+| `synch` | Updates the managed section of a `.h` file from declarations recognized in its `.cc`. |
 | `ib-config` | Shows and edits your profile: name, email, university, school, degree, subject, year, language. |
 | `ib-update` | Updates to the latest version with one command. |
 

@@ -49,6 +49,26 @@ Son dos funciones que sirven de plantilla para programas que reciben argumentos:
 - `PrintProgramPurpose()` imprime una frase sobre lo que hace el programa.
 - `CheckCorrectParameters(argc, argv, kCorrectNumber)` valida la condición que indicaste. Por ejemplo, `>= 2; < 5` acepta de 2 a 4 argumentos. Si no se cumple, muestra la condición y el modo de uso y termina el programa con error.
 
+Las funciones predeterminadas incluyen comentarios Doxygen en el `.h` y en sus definiciones del `.cc`. Los includes del sistema aparecen antes que el include local `.h`:
+
+```cpp
+#include <cstdlib>
+#include <iostream>
+
+#include "cuadrado.h"
+```
+
+Por ejemplo, `CheckCorrectParameters` documenta sus parámetros así:
+
+```cpp
+/**
+ * @brief CheckCorrectParameters
+ * @param argc Número de argumentos recibidos, incluido el nombre del programa.
+ * @param argv Vector con los argumentos recibidos.
+ * @param kCorrectNumber Condición que deben cumplir los argumentos, sin contar el nombre del programa.
+ */
+```
+
 El `main` generado ya las llama al principio:
 
 La cabecera sale de tu perfil, y el `main` ya llama a las funciones por defecto:

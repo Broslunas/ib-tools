@@ -44,6 +44,14 @@ printf 'ej\n\ns\n\ns\n2\na\nb\nhace algo\n\n' | genmake >/dev/null 2>&1
 [[ -f ej.cc && -f ej.h && -f ej_main.cc ]] && ok "archivos de funciones" || mal "archivos de funciones"
 grep -q 'kCorrectNumber = 2' ej_main.cc && ok "kCorrectNumber" || mal "kCorrectNumber"
 grep -q '<a> <b>' ej.cc && ok "modo de uso" || mal "modo de uso"
+grep -q '^#include <iostream>' ej.cc && grep -q '^#include "ej.h"' ej.cc && ok "include local después de los del sistema" || mal "include local después de los del sistema"
+line_sistema=$(grep -n '^#include <' ej_main.cc | tail -n1 | cut -d: -f1)
+line_local=$(grep -n '^#include "ej.h"' ej_main.cc | cut -d: -f1)
+[[ -n "$line_sistema" && -n "$line_local" && $line_sistema -lt $line_local ]] && ok "include local al final en main" || mal "include local al final en main"
+grep -q '^ \* @param argc Número de argumentos recibidos' ej.h && ok "Doxygen documenta argc" || mal "Doxygen documenta argc"
+grep -q '^ \* @param argv Vector con los argumentos recibidos' ej.h && ok "Doxygen documenta argv" || mal "Doxygen documenta argv"
+grep -q '^ \* @param kCorrectNumber Condición que deben cumplir' ej.cc && ok "Doxygen documenta kCorrectNumber" || mal "Doxygen documenta kCorrectNumber"
+grep -q '^ \* @brief PrintProgramPurpose' ej.cc && ok "Doxygen en definición por defecto" || mal "Doxygen en definición por defecto"
 prueba "compila con funciones" make
 echo "// mío" >> ej.cc
 prueba "no toca archivos existentes" bash -c 'genmake ej -y >/dev/null; grep -q "// mío" ej.cc'

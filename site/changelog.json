@@ -1,5 +1,6 @@
 {
  "es": [
+  {"v": "1.3.4", "items": ["<code>genmake</code> documenta las funciones por defecto con Doxygen y coloca los includes locales después de los del sistema."]},
   {"v": "1.3.3", "items": ["Se conserva <code>kCorrectNumber</code> en el código generado para mantener la compatibilidad."]},
   {"v": "1.3.2", "items": ["<code>genmake</code> acepta condiciones del número de argumentos como <code>&gt;= 2; &lt; 5</code>."]},
   {"v": "1.3.1", "items": ["<code>genmake</code> acepta argumentos adicionales y comprueba que se alcance el mínimo indicado."]},
@@ -9,6 +10,7 @@
   {"v": "1.0.0", "items": ["Primera versión: <code>genmake</code>, <code>run</code> y <code>estilo</code>."]}
  ],
  "en": [
+  {"v": "1.3.4", "items": ["<code>genmake</code> adds Doxygen comments to default functions and places local includes after system includes."]},
   {"v": "1.3.3", "items": ["Generated code keeps <code>kCorrectNumber</code> for compatibility."]},
   {"v": "1.3.2", "items": ["<code>genmake</code> accepts argument count conditions such as <code>&gt;= 2; &lt; 5</code>."]},
   {"v": "1.3.1", "items": ["<code>genmake</code> accepts extra arguments and checks that the stated minimum is met."]},

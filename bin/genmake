@@ -366,40 +366,45 @@ texto_constante() {
 
 # Prototipos (para el .h)
 texto_prototipos() {
-  if [[ "$L" == es ]]; then
-    cat <<'EOF'
-// Imprime una breve descripción de lo que hace el programa.
+  cat <<'EOF'
+/**
+ * @brief PrintProgramPurpose
+ */
 void PrintProgramPurpose();
 
-// Comprueba que se ha pasado el número mínimo de argumentos.
-// Si no es así, muestra el modo de uso y termina el programa.
+/**
+ * @brief CheckCorrectParameters
+ * @param argc Número de argumentos recibidos, incluido el nombre del programa.
+ * @param argv Vector con los argumentos recibidos.
+ * @param kCorrectNumber Condición que deben cumplir los argumentos, sin contar el nombre del programa.
+ */
 void CheckCorrectParameters(const int argc, char* argv[],
                             const int kCorrectNumber);
 EOF
-  else
-    cat <<'EOF'
-// Prints a short description of what the program does.
-void PrintProgramPurpose();
-
-// Checks that the minimum number of arguments was passed.
-// If not, shows the usage and ends the program.
-void CheckCorrectParameters(const int argc, char* argv[],
-                            const int kCorrectNumber);
-EOF
-  fi
 }
 
 # Definiciones (para <funciones>.cc)
 texto_definiciones() {
+  local mensaje
   if [[ "$L" == es ]]; then
-    cat <<EOF
-// Imprime una breve descripción de lo que hace el programa.
+    mensaje="Este programa $descripcion_cc."
+  else
+    mensaje="This program $descripcion_cc."
+  fi
+  cat <<EOF
+/**
+ * @brief PrintProgramPurpose
+ */
 void PrintProgramPurpose() {
-  std::cout << "Este programa $descripcion_cc.\\n";
+  std::cout << "$mensaje\\n";
 }
 
-// Comprueba que se ha pasado el número mínimo de argumentos.
-// Si no es así, muestra el modo de uso y termina el programa.
+/**
+ * @brief CheckCorrectParameters
+ * @param argc Número de argumentos recibidos, incluido el nombre del programa.
+ * @param argv Vector con los argumentos recibidos.
+ * @param kCorrectNumber Condición que deben cumplir los argumentos, sin contar el nombre del programa.
+ */
 void CheckCorrectParameters(const int argc, char* argv[],
                             const int kCorrectNumber) {
   if ($condicion_cpp || argc - 1 < kCorrectNumber) {
@@ -409,25 +414,6 @@ void CheckCorrectParameters(const int argc, char* argv[],
   }
 }
 EOF
-  else
-    cat <<EOF
-// Prints a short description of what the program does.
-void PrintProgramPurpose() {
-  std::cout << "This program $descripcion_cc.\\n";
-}
-
-// Checks that at least the minimum number of arguments was passed.
-// If not, shows the usage and ends the program.
-void CheckCorrectParameters(const int argc, char* argv[],
-                            const int kCorrectNumber) {
-  if ($condicion_cpp || argc - 1 < kCorrectNumber) {
-    std::cerr << "Error: invalid number of arguments (condition: $condicion_texto).\\n"
-              << "Usage: " << argv[0] << "$uso\\n";
-    exit(EXIT_FAILURE);
-  }
-}
-EOF
-  fi
 }
 
 # ---------- Cabeceras con los datos del usuario ----------
@@ -510,12 +496,15 @@ crear_fuente() {
   fi
   {
     cabecera "$base.cc"
+    printf '\n'
+    if [[ $defecto -eq 1 ]]; then
+      printf '#include <cstdlib>\n#include <iostream>\n'
+    else
+      printf '#include <iostream>\n'
+    fi
     printf '\n#include "%s.h"\n\n' "$base"
     if [[ $defecto -eq 1 ]]; then
-      printf '#include <cstdlib>\n#include <iostream>\n\n'
       texto_definiciones
-    else
-      printf '#include <iostream>\n\n'
     fi
   } > "$base.cc"
   t created "$base.cc"
@@ -633,16 +622,15 @@ else
     else
       modo="antes"
     fi
-    awk -v inc="$funciones.h" -v modo="$modo" '
-      !hecho && ((modo == "despues" && /^#include <iostream>/) ||
-                 (modo == "antes" && /^#include/)) {
-        if (modo == "despues") { print; print "" }
-        print "#include \"" inc "\""
-        if (modo == "antes") { print ""; print }
-        hecho = 1
-        next
+    awk -v inc="$funciones.h" '
+      { lines[NR] = $0; if ($0 ~ /^[[:space:]]*#include[[:space:]]/) last = NR }
+      END {
+        for (i = 1; i <= NR; i++) {
+          print lines[i]
+          if (i == last) { print ""; print "#include \"" inc "\"" }
+        }
+        if (!last) print "#include \"" inc "\""
       }
-      { print }
     ' "$principal.cc" > "$principal.cc.tmp" && mv "$principal.cc.tmp" "$principal.cc"
   fi
 

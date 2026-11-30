@@ -1,5 +1,9 @@
 # Cambios / Changelog
 
+## 1.3.4
+- `genmake` genera comentarios Doxygen para las funciones por defecto y coloca los includes locales `.h` después de los includes del sistema.
+- Pruebas y documentación actualizadas para reflejar el código generado.
+
 ## 1.3.3
 - Se conserva el nombre `kCorrectNumber` en el código generado para mantener la compatibilidad con los proyectos y pruebas existentes.
 

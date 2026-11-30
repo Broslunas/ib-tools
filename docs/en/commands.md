@@ -26,6 +26,26 @@ It creates `Makefile`, `<name>_main.cc` and, optionally, `<name>.cc` + `<name>.h
 
 File headers use your profile (university, school, degree, subject + year, `@author`); empty fields are skipped. If `~/.vim/skeleton.cc` exists it is used as the base for the main file (`FILENAME` and `DATE` get replaced; it needs a literal `int main() {` line for the default functions to be inserted).
 
+The default functions include Doxygen comments in the `.h` and above their definitions in the `.cc`. System includes come before the local `.h` include:
+
+```cpp
+#include <cstdlib>
+#include <iostream>
+
+#include "square.h"
+```
+
+For example, `CheckCorrectParameters` documents its parameters as follows:
+
+```cpp
+/**
+ * @brief CheckCorrectParameters
+ * @param argc Number of arguments received, including the program name.
+ * @param argv Vector containing the received arguments.
+ * @param kCorrectNumber Required argument-count condition, excluding the program name.
+ */
+```
+
 The Makefile compiles **all** `.cc` files with `g++ -Wall -Wextra -std=c++17`, so keep one `main()` per folder. `make clean` removes `.o` files, the executable and Vim swap files (`.*.swp`).
 
 ## run: build and run

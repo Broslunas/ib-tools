@@ -33,6 +33,36 @@ for f in "$raiz"/bin/* "$raiz/install.sh" "$raiz/completion/ib-tools.bash"; do
   fi
 done
 
+echo "synch"
+t="$(mktemp -d)"; cd "$t"
+cat > demo.cc <<'CC'
+/**
+ * @file demo.cc
+ * @brief Comentario del archivo fuente.
+ */
+
+/** @brief Función pública de ejemplo. */
+int Demo() { return 1; }
+CC
+cat > demo.h <<'H'
+/**
+ * @file demo.h
+ * @author Comentario que debe conservarse
+ * @brief Cabecera propia.
+ */
+
+#ifndef DEMO_H
+#define DEMO_H
+
+#endif  // DEMO_H
+H
+sed -n '1,/^#ifndef DEMO_H$/p' demo.h > header-comment.expected
+prueba "actualiza declaraciones" synch demo.cc
+sed -n '1,/^#ifndef DEMO_H$/p' demo.h > header-comment.actual
+cmp -s header-comment.expected header-comment.actual && ok "conserva comentario del encabezado" || mal "conserva comentario del encabezado"
+grep -q 'Función pública de ejemplo' demo.h && ok "conserva Doxygen de la función" || mal "conserva Doxygen de la función"
+! grep -q '@file demo.cc\|#pragma region' demo.h && ok "omite comentario fuente y regiones" || mal "omite comentario fuente y regiones"
+
 echo "genmake -y"
 t="$(mktemp -d)"; cd "$t"
 prueba "crea archivos" genmake cuadrado -y

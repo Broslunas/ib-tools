@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.2
+- `synch` conserva el comentario de cabecera y no copia el `@file` del `.cc` a las declaraciones.
+
 ## 1.4.1
 - `synch` deja las declaraciones directamente dentro de la guarda del encabezado, sin `#pragma region`.
 

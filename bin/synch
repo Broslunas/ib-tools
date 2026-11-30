@@ -32,12 +32,13 @@ def preceding_doxygen(text, pos):
     between = before[matches[-1].end():]
     if between.strip():
         return ""
-    # Include earlier adjacent Doxygen blocks, preserving their original text.
+    # Include earlier adjacent declaration docs, but never copy a source file
+    # header comment onto the first declaration in the generated header.
     i = len(matches) - 1
     while i > 0 and not before[matches[i - 1].end():matches[i].start()].strip():
         i -= 1
-    start = matches[i].start()
-    return before[start:]
+    docs = [m.group() for m in matches[i:] if not re.search(r'@file\b', m.group())]
+    return "\n".join(docs)
 
 
 def matching(text, start, left="{", right="}"):

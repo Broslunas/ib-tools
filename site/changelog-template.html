@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Historial de cambios · ib-tools</title>
+<meta name="description" content="Historial completo de versiones y cambios de ib-tools.">
+<meta name="theme-color" content="#080c16">
+<link rel="canonical" href="https://tools.broslunas.com/changelog.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080c16;--surface:#111a2d;--ink:#eef2fa;--muted:#a7b2c8;--accent:#3d8bfd;--line:#26334b;--sans:'Geist',system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}a{color:inherit}.wrap{width:min(900px,100% - 40px);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;padding:24px 0;border-bottom:1px solid var(--line)}.brand{text-decoration:none;font-size:20px;font-weight:700;letter-spacing:-.04em}.brand b{color:var(--accent)}.actions{display:flex;align-items:center;gap:16px}.back{color:var(--muted);text-decoration:none}.back:hover{color:var(--ink)}.lang{display:flex;gap:3px;padding:3px;border-radius:999px;background:var(--surface)}button{border:0;border-radius:999px;padding:6px 11px;background:transparent;color:var(--muted);font:600 13px var(--sans);cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:white}main{padding:76px 0 120px}h1{font-size:clamp(42px,8vw,76px);line-height:1;letter-spacing:-.06em;margin:0 0 14px}.lead{color:var(--muted);font-size:18px;margin:0 0 44px}.release{display:grid;grid-template-columns:145px 1fr;gap:28px;padding:26px 30px;margin:12px 0;border:1px solid var(--line);border-radius:18px;background:var(--surface)}.version{font:600 22px var(--mono);color:var(--accent);letter-spacing:-.04em}.version small{display:block;margin-top:8px;color:var(--muted);font:500 12px var(--sans);letter-spacing:0}.release ul{margin:0;padding-left:20px;color:#d1d9e8}.release li+li{margin-top:8px}.release code{font:500 .9em var(--mono);color:#fff;background:#202d45;padding:2px 5px;border-radius:5px}.bottom{padding-top:28px;color:var(--muted);font-size:14px}.bottom a{text-underline-offset:4px}@media(max-width:600px){.wrap{width:min(100% - 28px,900px)}.top{align-items:flex-start}.actions{gap:10px}.back{font-size:14px}.release{grid-template-columns:1fr;gap:12px;padding:22px}.release ul{padding-left:18px}main{padding-top:54px}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="index.html">ib<b>-</b>tools</a>
+  <div class="actions">
+    <a class="back" href="index.html" id="back">← Volver a la web</a>
+    <div class="lang" aria-label="Language">
+      <button type="button" data-lang="es" aria-pressed="true">ES</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <h1 id="title">Historial de cambios</h1>
+  <p class="lead" id="lead">Todas las versiones de ib-tools, desde la primera hasta la actual.</p>
+  <div id="history"></div>
+  <div class="bottom" id="bottom"></div>
+</main>
+<script>
+const CHANGELOG = /*CHANGELOG*/null;
+const copy = {
+  es: {title:"Historial de cambios", lead:"Todas las versiones de ib-tools, desde la primera hasta la actual.", back:"← Volver a la web", current:"Versión actual", footer:"¿Tienes una idea o encontraste un problema? <a href=\"https://github.com/Broslunas/ib-tools/issues/new/choose\">Cuéntanos en GitHub.</a>"},
+  en: {title:"Changelog", lead:"Every ib-tools release, from the first version to the latest.", back:"← Back to the website", current:"Current version", footer:"Have an idea or found a problem? <a href=\"https://github.com/Broslunas/ib-tools/issues/new/choose\">Tell us on GitHub.</a>"}
+};
+const stored = localStorage.getItem("ib-lang");
+const initial = stored === "en" || stored === "es" ? stored : ((navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en");
+function render(lang) {
+  localStorage.setItem("ib-lang", lang);
+  document.documentElement.lang = lang;
+  document.title = `${copy[lang].title} · ib-tools`;
+  document.querySelector("#title").textContent = copy[lang].title;
+  document.querySelector("#lead").textContent = copy[lang].lead;
+  document.querySelector("#back").textContent = copy[lang].back;
+  document.querySelector("#bottom").innerHTML = copy[lang].footer;
+  document.querySelectorAll("[data-lang]").forEach(button => button.setAttribute("aria-pressed", button.dataset.lang === lang));
+  document.querySelector("#history").innerHTML = CHANGELOG[lang].map((release, index) => `<article class="release"><div class="version">${release.v}${index === 0 ? `<small>${copy[lang].current}</small>` : ""}</div><ul>${release.items.map(item => `<li>${item}</li>`).join("")}</ul></article>`).join("");
+}
+document.querySelectorAll("[data-lang]").forEach(button => button.addEventListener("click", () => render(button.dataset.lang)));
+render(initial);
+</script>
+</body>
+</html>

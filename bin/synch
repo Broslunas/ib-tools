@@ -241,7 +241,7 @@ def main():
             body = old[start:stop]
             includes = re.findall(r'(?m)^[ \t]*#include\b[^\n]*(?:\n|$)', body)
             prefix = "".join(includes)
-            content = ("\n" if prefix and generated else "") + generated
+            content = ("\n" if generated else "") + generated
             new = old[:start] + prefix + content + ("\n\n" if content else "\n") + old[stop:]
         else:
             new = old.rstrip() + "\n\n" + generated + "\n"

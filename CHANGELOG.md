@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.5
+- `synch` deja una línea en blanco al inicio de las declaraciones generadas y mantiene los puntos y coma pegados a cada declaración.
+
 ## 1.4.4
 - `synch` conserva el orden de las declaraciones según aparecen en el `.cc` y mantiene la sangría de los miembros de clase.
 

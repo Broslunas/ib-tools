@@ -41,6 +41,15 @@ cat > demo.cc <<'CC'
  * @brief Comentario del archivo fuente.
  */
 
+/** @brief Clase de demostración. */
+class Example {
+ public:
+  void Run();
+
+ private:
+  int value_;
+};
+
 /** @brief Función pública de ejemplo. */
 int Demo() { return 1; }
 CC
@@ -62,6 +71,11 @@ sed -n '1,/^#ifndef DEMO_H$/p' demo.h > header-comment.actual
 cmp -s header-comment.expected header-comment.actual && ok "conserva comentario del encabezado" || mal "conserva comentario del encabezado"
 grep -q 'Función pública de ejemplo' demo.h && ok "conserva Doxygen de la función" || mal "conserva Doxygen de la función"
 ! grep -q '@file demo.cc\|#pragma region' demo.h && ok "omite comentario fuente y regiones" || mal "omite comentario fuente y regiones"
+python3 - <<'PY' && ok "separa e indenta secciones de clase" || mal "separa e indenta secciones de clase"
+from pathlib import Path
+header = Path("demo.h").read_text()
+assert "  public:\n    void Run();\n\n  private:\n    int value_;" in header
+PY
 
 echo "genmake -y"
 t="$(mktemp -d)"; cd "$t"

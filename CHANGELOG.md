@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.10
+- `syncc` actualiza las plantillas pendientes cuando cambian los parámetros y evita crear una segunda definición para la misma función.
+
 ## 1.4.9
 - `syncc` reconoce firmas con argumentos en varias líneas y evita generar plantillas duplicadas sobre implementaciones existentes, incluidas las creadas por `genmake`.
 

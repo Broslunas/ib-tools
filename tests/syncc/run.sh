@@ -52,15 +52,23 @@ sed -i 's/segundo/segundo_nuevo/g' calculos.h
 "$syncc" calculos.h >/dev/null
 grep -q '@param segundo_nuevo, TODO' calculos.cc
 
+# Si cambia el tipo de un parámetro, actualiza la plantilla existente en vez
+# de añadir otra definición con la firma nueva.
+sed -i 's/const int segundo_nuevo/const long segundo_nuevo/g' calculos.h
+"$syncc" calculos.h >/dev/null
+test "$(grep -c 'Sumar(const int primero' calculos.cc)" -eq 1
+grep -q 'Sumar(const int primero, const long segundo_nuevo)' calculos.cc
+! grep -q 'Sumar(const int primero, const int segundo_nuevo)' calculos.cc
+
 # Una implementación del usuario debe conservarse y no volver a generarse.
 python3 - <<'PY'
 from pathlib import Path
 path = Path("calculos.cc")
 source = path.read_text()
-source = source.replace("int Sumar(const int primero, const int segundo_nuevo) {\n  // TODO\n}",
-                        "int Sumar(const int primero, const int segundo_nuevo) {\n  return primero + segundo_nuevo;\n}")
-source = source.replace("int Sumar(const int primero, const int segundo_nuevo) {",
-                        "int Sumar(const int primero,\n             const int segundo_nuevo) {")
+source = source.replace("int Sumar(const int primero, const long segundo_nuevo) {\n  // TODO\n}",
+                        "int Sumar(const int primero, const long segundo_nuevo) {\n  return primero + segundo_nuevo;\n}")
+source = source.replace("int Sumar(const int primero, const long segundo_nuevo) {",
+                        "int Sumar(const int primero,\n             const long segundo_nuevo) {")
 path.write_text(source)
 PY
 "$syncc" calculos.h >/dev/null

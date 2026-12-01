@@ -194,6 +194,20 @@ def signature_key(signature):
     return f"{owner + '::' if owner else ''}{name}({','.join(types)})"
 
 
+def callable_key(signature):
+    """Return the owner and function name, ignoring parameter types."""
+    match = re.search(
+        r"(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(",
+        signature,
+        re.S,
+    )
+    if not match:
+        return ""
+    owner, name = match.groups()
+    name = re.sub(r"\s+", "", name)
+    return f"{owner + '::' if owner else ''}{name}"
+
+
 def existing_keys(source):
     clean = without_comments(source)
     keys = set()
@@ -273,10 +287,24 @@ def main():
         source = f'{header_comment}\n\n#include "{header.name}"\n' if header_comment else f'#include "{header.name}"\n'
     declarations = parse_header(header_text)
     wanted = {signature_key(signature): (signature, doc, body) for signature, doc, body in declarations}
+    wanted_by_callable = {}
+    for signature, doc, body in declarations:
+        wanted_by_callable.setdefault(callable_key(signature), []).append(
+            (signature_key(signature), (signature, doc, body))
+        )
+    source_definitions = definitions(source)
+    old_callable_counts = {}
+    for _, _, key, _, _ in source_definitions:
+        identity = callable_key(key)
+        old_callable_counts[identity] = old_callable_counts.get(identity, 0) + 1
     replacements = []
     updated = 0
-    for start, stop, key, old_body, old_doc in definitions(source):
+    for start, stop, key, old_body, old_doc in source_definitions:
         new_definition = wanted.get(key)
+        if not new_definition and generated_stub(old_body, old_doc):
+            candidates = wanted_by_callable.get(callable_key(key), [])
+            if len(candidates) == 1 and old_callable_counts.get(callable_key(key)) == 1:
+                new_definition = candidates[0][1]
         if new_definition and generated_stub(old_body, old_doc):
             signature, doc, body = new_definition
             replacements.append((start, stop, f"{doc}\n{signature} {{\n{body}}}"))

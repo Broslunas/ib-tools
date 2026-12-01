@@ -32,6 +32,15 @@ def doc_before(text, pos):
     return prefix[start:end + 2].strip()
 
 
+def file_header(text, filename):
+    """Return the file-level Doxygen header, renamed for the target file."""
+    for match in re.finditer(r"/\*\*[\s\S]*?\*/", text):
+        comment = match.group()
+        if re.search(r"(?m)^\s*\*\s*@file\b", comment):
+            return re.sub(r"(?m)^(\s*\*\s*@file\s+)\S+", rf"\g<1>{filename}", comment, count=1)
+    return ""
+
+
 def split_parameters(params):
     result, start, depth = [], 0, 0
     for i, char in enumerate(params):
@@ -258,7 +267,10 @@ def main():
         return 2
     source_path = header.with_suffix(".cc")
     header_text = header.read_text()
-    source = source_path.read_text() if source_path.exists() else f'#include "{header.name}"\n'
+    source = source_path.read_text() if source_path.exists() else ""
+    header_comment = file_header(source, source_path.name) or file_header(header_text, source_path.name)
+    if not source:
+        source = f'{header_comment}\n\n#include "{header.name}"\n' if header_comment else f'#include "{header.name}"\n'
     declarations = parse_header(header_text)
     wanted = {signature_key(signature): (signature, doc, body) for signature, doc, body in declarations}
     replacements = []
@@ -272,14 +284,40 @@ def main():
     for start, stop, replacement in reversed(replacements):
         source = source[:start] + replacement + source[stop:]
 
+    # Keep header-declared definitions together in the same order as their
+    # declarations. This also moves existing implementations when declarations
+    # are reordered later, while retaining each implementation body and doc.
+    ordered_keys = [signature_key(signature) for signature, _, _ in declarations]
+    blocks = {}
+    spans = []
+    for start, stop, key, old_body, old_doc in definitions(source):
+        if key in ordered_keys and key not in blocks:
+            blocks[key] = source[start:stop].strip()
+            spans.append((start, stop))
+    for start, stop in reversed(spans):
+        source = source[:start] + source[stop:]
+
+    # Keep the file-level comment at byte zero even after moving definitions.
+    header_match = next((m for m in re.finditer(r"/\*\*[\s\S]*?\*/", source)
+                         if re.search(r"(?m)^\s*\*\s*@file\b", m.group())), None)
+    if header_match:
+        current_header = file_header(header_match.group(), source_path.name)
+        source = source[:header_match.start()] + source[header_match.end():]
+        source = current_header + "\n\n" + source.lstrip()
+    elif header_comment:
+        source = header_comment + "\n\n" + source.lstrip()
+
     known = existing_keys(source)
     generated = []
+    new_count = 0
     for signature, doc, body in declarations:
         key = signature_key(signature)
-        if key in known:
-            continue
-        generated.append(f"{doc}\n{signature} {{\n{body}}}")
-        known.add(key)
+        if key in blocks:
+            generated.append(blocks[key])
+        elif key not in known:
+            generated.append(f"{doc}\n{signature} {{\n{body}}}")
+            known.add(key)
+            new_count += 1
     if generated:
         include = f'#include "{header.name}"'
         if include not in source:
@@ -289,7 +327,7 @@ def main():
         print(f"Sin cambios: {source_path}")
         return 0
     source_path.write_text(source)
-    print(f"Actualizado: {source_path} ({len(generated)} nuevas, {updated} plantillas actualizadas)")
+    print(f"Actualizado: {source_path} ({new_count} nuevas, {updated} plantillas actualizadas)")
     return 0
 
 

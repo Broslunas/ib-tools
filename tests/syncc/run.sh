@@ -8,6 +8,11 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 
 cat > calculos.h <<'H'
+/**
+ * Universidad de Ejemplo
+ * @file calculos.h
+ * @author Ada Ejemplo <ada@example.edu>
+ */
 #ifndef CALCULOS_H
 #define CALCULOS_H
 
@@ -30,6 +35,8 @@ H
 "$syncc" calculos.h >/dev/null
 test -f calculos.cc
 grep -q '#include "calculos.h"' calculos.cc
+head -n 3 calculos.cc | grep -q 'Universidad de Ejemplo'
+head -n 4 calculos.cc | grep -q '@file calculos.cc'
 grep -q 'int Sumar(const int primero, const int segundo)' calculos.cc
 grep -q '@param segundo, TODO' calculos.cc
 grep -q '@return TODO' calculos.cc
@@ -57,5 +64,22 @@ PY
 "$syncc" calculos.h >/dev/null
 grep -q 'return primero + segundo_nuevo;' calculos.cc
 test "$(grep -c 'Contador::Incrementar()' calculos.cc)" -eq 1
+
+# Las definiciones siguen el orden del header cuando se reordenan después.
+python3 - <<'PY'
+from pathlib import Path
+path = Path("calculos.h")
+header = path.read_text()
+header = header.replace("  void Incrementar();\n  int Valor() const;",
+                        "  int Valor() const;\n  void Incrementar();")
+path.write_text(header)
+PY
+"$syncc" calculos.h >/dev/null
+python3 - <<'PY'
+from pathlib import Path
+source = Path("calculos.cc").read_text()
+assert source.index("Contador::Valor() const") < source.index("Contador::Incrementar()")
+assert "return primero + segundo_nuevo;" in source
+PY
 
 echo "syncc: caso correcto"

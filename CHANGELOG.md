@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.8
+- `syncc` mantiene las definiciones en el orden del `.h`, incluso al reordenarlas después, conserva las implementaciones manuales y deja la cabecera del archivo al principio del `.cc`.
+
 ## 1.4.7
 - Nuevo comando `syncc`: genera definiciones desde el `.h`, crea plantillas Doxygen con `TODO` y actualiza los cuerpos aún pendientes.
 

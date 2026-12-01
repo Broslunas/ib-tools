@@ -15,10 +15,11 @@ config="$estado/config"
 [[ -f "$config" ]] && source "$config"
 case "${IB_LANG:-${LANG:-}}" in es*|ES*) L=es ;; *) L=en ;; esac
 tr_() { if [[ "$L" == es ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+url_actualizada() { printf '%s?cachebust=%s-%s-%s' "$1" "$(date +%s)" "$$" "$RANDOM"; }
 
 local_v="$estado/version"
 version_local() { cat "$local_v" 2>/dev/null || echo 0; }
-version_remota() { curl -fsSL --max-time 3 "$REPO_RAW/VERSION" 2>/dev/null | tr -d '[:space:]'; }
+version_remota() { curl -fsSL --max-time 3 "$(url_actualizada "$REPO_RAW/VERSION")" 2>/dev/null | tr -d '[:space:]'; }
 
 if [[ "${1:-}" == "--version" || "${1:-}" == "-v" ]]; then
   version_local; exit 0
@@ -42,4 +43,4 @@ fi
 
 command -v curl >/dev/null || { tr_ 'Hace falta curl (sudo apt install curl).' 'curl is required (sudo apt install curl).' >&2; echo >&2; exit 1; }
 tr_ 'Descargando la última versión...' 'Downloading the latest version...'; echo
-curl -fsSL "$REPO_RAW/install.sh" | bash -s -- --actualizar
+curl -fsSL "$(url_actualizada "$REPO_RAW/install.sh")" | bash -s -- --actualizar

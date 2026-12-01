@@ -14,6 +14,7 @@ set -euo pipefail
 
 REPO_RAW="https://raw.githubusercontent.com/Broslunas/ib-tools/main"
 COMANDOS=(genmake nuevo run estilo synch syncc ib-config ib-update)
+url_actualizada() { printf '%s?cachebust=%s-%s-%s' "$1" "$(date +%s)" "$$" "$RANDOM"; }
 
 bin="$HOME/.local/bin"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/ib-tools/config"
@@ -65,7 +66,7 @@ if [[ -z "$origen" ]]; then
   trap 'rm -rf "$descarga"' EXIT
   echo "Descargando los comandos de $REPO_RAW ..."
   for c in "${COMANDOS[@]}"; do
-    curl -fsSL "$REPO_RAW/bin/$c" -o "$descarga/$c"
+    curl -fsSL "$(url_actualizada "$REPO_RAW/bin/$c")" -o "$descarga/$c"
   done
   origen="$descarga"
 fi
@@ -84,7 +85,7 @@ mkdir -p "$share"
 if [[ -f "$origen/../completion/ib-tools.bash" ]]; then
   cp "$origen/../completion/ib-tools.bash" "$share/completion.bash"
 else
-  curl -fsSL "$REPO_RAW/completion/ib-tools.bash" -o "$share/completion.bash" 2>/dev/null || true
+  curl -fsSL "$(url_actualizada "$REPO_RAW/completion/ib-tools.bash")" -o "$share/completion.bash" 2>/dev/null || true
 fi
 if [[ -f "$share/completion.bash" ]] && ! grep -qs 'ib-tools/completion.bash' "$HOME/.bashrc"; then
   printf '\n[ -f "%s/completion.bash" ] && . "%s/completion.bash"\n' "$share" "$share" >> "$HOME/.bashrc"
@@ -95,7 +96,7 @@ mkdir -p "$(dirname "$config")"
 if [[ -f "$origen/../VERSION" ]]; then
   cp "$origen/../VERSION" "$(dirname "$config")/version"
 else
-  curl -fsSL "$REPO_RAW/VERSION" -o "$(dirname "$config")/version" 2>/dev/null || true
+  curl -fsSL "$(url_actualizada "$REPO_RAW/VERSION")" -o "$(dirname "$config")/version" 2>/dev/null || true
 fi
 
 # ---------- Tu perfil (nombre, universidad, asignatura...) ----------

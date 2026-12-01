@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.11
+- `ib-update` e instalador evitan versiones antiguas de GitHub Raw usando URLs de descarga únicas para saltarse cachés intermedias.
+
 ## 1.4.10
 - `syncc` actualiza las plantillas pendientes cuando cambian los parámetros y evita crear una segunda definición para la misma función.
 

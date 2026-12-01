@@ -17,6 +17,7 @@ Comandos para ahorrarte trabajo repetitivo en las prácticas de programación en
 | `run` | Recompila desde cero y ejecuta el programa. Si no compila, no lo ejecuta. |
 | `estilo` | Revisa el estilo de Google (cpplint) y los avisos del compilador. Con `-f` corrige el formato solo. |
 | `synch` | Actualiza la sección gestionada del `.h` con declaraciones reconocidas en el `.cc`. |
+| `syncc` | Genera en el `.cc` las definiciones que falten a partir del `.h`, con plantillas Doxygen. |
 | `ib-config` | Muestra y cambia tu perfil: nombre, correo, universidad, centro, titulación, asignatura, curso e idioma. |
 | `ib-update` | Se actualiza a la última versión con un solo comando. |
 

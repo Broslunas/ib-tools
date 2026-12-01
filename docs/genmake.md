@@ -104,6 +104,14 @@ La sección actualizada queda delimitada por `#pragma region SYNCH GENERATED DEC
 
 Para excluir una definición concreta, escribe `// SYNCH: ignore` en la línea anterior a su declaración. El marcador se aplica a la siguiente línea de código.
 
+Para generar las definiciones del `.cc` desde las declaraciones del `.h`, usa `syncc`:
+
+```bash
+syncc cuadrado.h
+```
+
+Si solo hay un `.h` en la carpeta, puedes omitir el nombre. El comando conserva las implementaciones que ya has completado y añade las que falten, también para métodos públicos de clases, constructores y destructores. Las plantillas cuyo cuerpo siga teniendo `// TODO` se actualizan cuando cambia el encabezado. Si el `.cc` no existe, lo crea e incluye el encabezado correspondiente. Copia el Doxygen existente o genera comentarios con `TODO` para completar; no añade `@brief`.
+
 ## Si un archivo ya existe
 
 `genmake` **nunca toca los `.cc` ni los `.h` que ya existen**: te lo dice y los deja como están. El `Makefile` sí se reescribe, sin preguntar, para que siempre apunte a los nombres correctos. En el resumen verás marcado qué se va a crear y qué ya existía.

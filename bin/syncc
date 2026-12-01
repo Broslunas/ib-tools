@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Generate missing C++ definitions from declarations in a header."""
+import argparse
+import pathlib
+import re
+import sys
+
+
+def matching(text, start, left="{", right="}"):
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == left:
+            depth += 1
+        elif text[i] == right:
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def without_comments(text):
+    token = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|//[^\n]*|/\*[\s\S]*?\*/')
+    return token.sub(lambda m: m.group(1) or re.sub(r'[^\n]', ' ', m.group()), text)
+
+
+def doc_before(text, pos):
+    prefix = text[:pos].rstrip()
+    end = prefix.rfind("*/")
+    start = prefix.rfind("/**", 0, end) if end >= 0 else -1
+    if start < 0 or prefix[end + 2:].strip():
+        return ""
+    return prefix[start:end + 2].strip()
+
+
+def split_parameters(params):
+    result, start, depth = [], 0, 0
+    for i, char in enumerate(params):
+        if char in "(<[":
+            depth += 1
+        elif char in ")>]":
+            depth -= 1
+        elif char == "," and depth == 0:
+            result.append(params[start:i].strip())
+            start = i + 1
+    tail = params[start:].strip()
+    if tail:
+        result.append(tail)
+    return result
+
+
+def parameter_name(param):
+    param = re.sub(r"\s*=\s*.+$", "", param).strip()
+    if param in ("", "void", "..."):
+        return ""
+    # Function pointers and arrays are uncommon in the lab headers; pick their
+    # identifier without confusing it with the type's final component.
+    match = re.search(r"([A-Za-z_]\w*)\s*(?:\[[^]]*\])?\s*$", param)
+    if not match:
+        return ""
+    name = match.group(1)
+    if name in {"const", "volatile", "unsigned", "signed", "long", "short"}:
+        return ""
+    before_name = param[:match.start()].strip()
+    if not before_name and name in {"void", "bool", "char", "wchar_t", "char8_t", "char16_t", "char32_t", "int", "float", "double", "auto"}:
+        return ""
+    return name
+
+
+def make_doc(existing, name, params, returns):
+    if existing:
+        doc = existing
+        missing = []
+        for param in params:
+            if not param:
+                continue
+            tag = re.compile(r"(?m)^\s*\*\s*@param\s+(?:\[\w+\]\s+)?" + re.escape(param) + r"\b([^\n]*)")
+            found = tag.search(doc)
+            if not found:
+                missing.append(f" * @param {param}, TODO")
+            elif not found.group(1).strip():
+                doc = doc[:found.start(1)] + ", TODO" + doc[found.end(1):]
+        if returns:
+            tag = re.compile(r"(?m)^\s*\*\s*@returns?\b([^\n]*)")
+            found = tag.search(doc)
+            if not found:
+                missing.append(" * @return TODO")
+            elif not found.group(1).strip():
+                doc = doc[:found.start(1)] + " TODO" + doc[found.end(1):]
+        if missing:
+            doc = doc[:-2].rstrip() + "\n" + "\n".join(missing) + "\n */"
+        return doc
+    lines = ["/**", " * TODO"]
+    lines.extend(f" * @param {param}, TODO" for param in params if param)
+    if returns:
+        lines.append(" * @return TODO")
+    lines.append(" */")
+    return "\n".join(lines)
+
+
+def parse_method(declaration, owner=None, doc=""):
+    declaration = re.sub(r"\s+", " ", declaration).strip()
+    declaration = re.sub(r"\s*=\s*(?:0|default|delete)\s*$", "", declaration)
+    if "(" not in declaration or ")" not in declaration:
+        return None
+    # Peel trailing method qualifiers and attributes before parsing the name.
+    match = re.match(
+        r"(?:(.*?)\s+)?(~?[A-Za-z_]\w*|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\((.*)\)\s*((?:(?:const|volatile|noexcept|override|final|&|&&)\s*)*)$",
+        declaration,
+    )
+    if not match:
+        return None
+    return_type, name, args, qualifiers = match.groups()
+    name = re.sub(r"\s+", "", name)
+    if owner and name == owner:
+        return_type = ""
+    elif owner and name == "~" + owner:
+        return_type = ""
+    elif not return_type:
+        return None
+    params = split_parameters(args)
+    param_names = [parameter_name(p) for p in params]
+    returns = bool(return_type and return_type.strip() != "void")
+    doc = make_doc(doc, name, param_names, returns)
+    qual = " " + qualifiers.strip() if qualifiers.strip() else ""
+    signature = f"{return_type.strip() + ' ' if return_type else ''}{owner + '::' if owner else ''}{name}({args.strip()}){qual}"
+    body = "  // TODO\n"
+    return signature, doc, body
+
+
+def parse_header(header_text):
+    clean = without_comments(header_text)
+    definitions = []
+    classes = []
+    class_re = re.compile(r"\b(class|struct)\s+(\w+)[^{;]*\{")
+    for cm in class_re.finditer(clean):
+        end = matching(clean, cm.end() - 1)
+        if end < 0:
+            continue
+        owner = cm.group(2)
+        classes.append((cm.start(), end + 1))
+        body = clean[cm.end():end]
+        access = "private" if cm.group(1) == "class" else "public"
+        segments = []
+        position = 0
+        for label in re.finditer(r"\b(public|protected|private)\s*:", body):
+            segments.append((body[position:label.start()], position, access))
+            access = label.group(1)
+            position = label.end()
+        segments.append((body[position:], position, access))
+        for region, offset, access in segments:
+            if access == "private":
+                continue
+            for sm in re.finditer(r"[^;{}]+;", region):
+                declaration = sm.group()[:-1].strip()
+                if "(" not in declaration:
+                    continue
+                # Map offsets back to the original header to preserve Doxygen.
+                absolute = cm.end() + offset + sm.start()
+                doc = doc_before(header_text, absolute)
+                parsed = parse_method(declaration, owner, doc)
+                if parsed:
+                    definitions.append((absolute, parsed))
+    for sm in re.finditer(r"(?m)^[ \t]*(?:[\w:<>~,\*&]+\s+)+[A-Za-z_]\w*\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?;", clean):
+        if any(start <= sm.start() < end for start, end in classes):
+            continue
+        doc = doc_before(header_text, sm.start())
+        parsed = parse_method(sm.group().strip()[:-1], None, doc)
+        if parsed:
+            definitions.append((sm.start(), parsed))
+    return [item for _, item in sorted(definitions, key=lambda x: x[0])]
+
+
+def signature_key(signature):
+    match = re.search(r"(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\((.*)\)", signature)
+    if not match:
+        return re.sub(r"\s+", "", signature)
+    owner, name, args = match.groups()
+    types = []
+    for arg in split_parameters(args):
+        arg = re.sub(r"\s*=\s*.+$", "", arg).strip()
+        pname = parameter_name(arg)
+        if pname:
+            arg = re.sub(r"\b" + re.escape(pname) + r"\s*(?:\[[^]]*\])?\s*$", "", arg).strip()
+        types.append(re.sub(r"\s+", "", arg))
+    return f"{owner + '::' if owner else ''}{name}({','.join(types)})"
+
+
+def existing_keys(source):
+    clean = without_comments(source)
+    keys = set()
+    pattern = re.compile(r"(?m)^[ \t]*(?:[\w:<>~,\*&]+\s+)+(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([^{};]*)\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?\{")
+    for m in pattern.finditer(clean):
+        keys.add(signature_key(f"{m.group(1) + '::' if m.group(1) else ''}{m.group(2)}({m.group(3)})"))
+    # Constructors and destructors have no return type.
+    pattern = re.compile(r"(?m)^\s*(\w+)::(~?\w+)\s*\(([^{};]*)\)\s*(?:noexcept\s*)?\{")
+    for m in pattern.finditer(clean):
+        keys.add(signature_key(f"{m.group(1)}::{m.group(2)}({m.group(3)})"))
+    return keys
+
+
+def definitions(source):
+    """Find out-of-class definitions and their complete source spans."""
+    clean = without_comments(source)
+    patterns = [
+        re.compile(r"(?m)^[ \t]*(?:[\w:<>~,*&]+\s+)+(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([^{};]*)\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?\{"),
+        re.compile(r"(?m)^[ \t]*(\w+)::(~?\w+)\s*\(([^{};]*)\)\s*(?:noexcept\s*)?\{"),
+    ]
+    found = []
+    occupied = set()
+    for pattern in patterns:
+        for match in pattern.finditer(clean):
+            opening = match.end() - 1
+            closing = matching(clean, opening)
+            if closing < 0 or opening in occupied:
+                continue
+            occupied.add(opening)
+            owner, name, args = match.groups()
+            key = signature_key(f"{owner + '::' if owner else ''}{name}({args})")
+            start = match.start()
+            prefix = source[:start]
+            comment_end = prefix.rfind("*/")
+            comment_start = prefix.rfind("/**", 0, comment_end) if comment_end >= 0 else -1
+            comment_text = ""
+            if comment_start >= 0 and not prefix[comment_end + 2:].strip():
+                comment_text = prefix[comment_start:comment_end + 2]
+                if "@file" not in comment_text:
+                    start = comment_start
+                else:
+                    comment_text = ""
+            found.append((start, closing + 1, key, source[opening + 1:closing].strip(), comment_text))
+    return sorted(found)
+
+
+def generated_stub(body, doc):
+    if body == "// TODO" or body == "return {};":
+        return True
+    # Migrate empty stubs made by earlier syncc versions, identified by their
+    # generated Doxygen brief. Preserve intentionally empty user definitions.
+    return not body and "@brief" in doc
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Genera definiciones del .cc a partir de un .h.")
+    parser.add_argument("header", nargs="?", help="archivo .h (por defecto, el único .h de la carpeta)")
+    args = parser.parse_args()
+    if args.header:
+        header = pathlib.Path(args.header)
+        if header.suffix != ".h":
+            header = header.with_suffix(".h")
+    else:
+        headers = list(pathlib.Path.cwd().glob("*.h"))
+        if len(headers) != 1:
+            print("Uso: syncc archivo.h (indica el .h si hay cero o varios candidatos).", file=sys.stderr)
+            return 2
+        header = headers[0]
+    if not header.is_file():
+        print(f"Error: no existe {header}.", file=sys.stderr)
+        return 2
+    source_path = header.with_suffix(".cc")
+    header_text = header.read_text()
+    source = source_path.read_text() if source_path.exists() else f'#include "{header.name}"\n'
+    declarations = parse_header(header_text)
+    wanted = {signature_key(signature): (signature, doc, body) for signature, doc, body in declarations}
+    replacements = []
+    updated = 0
+    for start, stop, key, old_body, old_doc in definitions(source):
+        new_definition = wanted.get(key)
+        if new_definition and generated_stub(old_body, old_doc):
+            signature, doc, body = new_definition
+            replacements.append((start, stop, f"{doc}\n{signature} {{\n{body}}}"))
+            updated += 1
+    for start, stop, replacement in reversed(replacements):
+        source = source[:start] + replacement + source[stop:]
+
+    known = existing_keys(source)
+    generated = []
+    for signature, doc, body in declarations:
+        key = signature_key(signature)
+        if key in known:
+            continue
+        generated.append(f"{doc}\n{signature} {{\n{body}}}")
+        known.add(key)
+    if generated:
+        include = f'#include "{header.name}"'
+        if include not in source:
+            source = include + "\n\n" + source.lstrip()
+        source = source.rstrip() + "\n\n" + "\n\n".join(generated) + "\n"
+    if source_path.exists() and not generated and not updated:
+        print(f"Sin cambios: {source_path}")
+        return 0
+    source_path.write_text(source)
+    print(f"Actualizado: {source_path} ({len(generated)} nuevas, {updated} plantillas actualizadas)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.7
+- Nuevo comando `syncc`: genera definiciones desde el `.h`, crea plantillas Doxygen con `TODO` y actualiza los cuerpos aún pendientes.
+
 ## 1.4.6
 - `synch` elimina los espacios antes de los puntos y coma de las declaraciones generadas.
 

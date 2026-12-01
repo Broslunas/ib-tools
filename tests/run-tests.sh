@@ -93,6 +93,9 @@ positions = [header.index(f"class {name} ") for name in ("Example", "Zulu", "Alp
 assert positions == sorted(positions)
 PY
 
+echo "syncc"
+prueba "genera y actualiza las plantillas pendientes" "$raiz/tests/syncc/run.sh" "$raiz/bin/syncc"
+
 echo "genmake -y"
 t="$(mktemp -d)"; cd "$t"
 prueba "crea archivos" genmake cuadrado -y

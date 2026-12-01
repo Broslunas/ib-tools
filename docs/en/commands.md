@@ -75,3 +75,11 @@ synch square.cc
 ```
 
 Updates the managed section of `square.h` from declarations recognized in `square.cc`, preserving the rest of the header. It copies Doxygen comments associated with declarations exactly as written in the `.cc`; it does not create comments when none exist. If the header does not exist, it creates one with the profile header. This initial parser targets common lab code and reports constructs it cannot recognize. The managed section uses `#pragma region SYNCH GENERATED DECLARATIONS` and `#pragma endregion SYNCH GENERATED DECLARATIONS`.
+
+## syncc: generate source definitions from a header
+
+```bash
+syncc square.h
+```
+
+Generates definitions for free functions and public class methods in `square.cc`; if there is exactly one `.h` in the folder, the argument can be omitted. Existing implementations are preserved, while generated bodies that still contain `// TODO` and their Doxygen templates update when the header changes. Doxygen comments are copied when present; otherwise, TODO placeholders are generated for descriptions, `@param` and, for non-void functions, `@return`. A missing `.cc` is created and includes its matching header.

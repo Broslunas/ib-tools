@@ -17,6 +17,7 @@ Small commands that save you repetitive work in **C++** programming labs at any 
 | `run` | Rebuilds from scratch and runs the program. If it doesn't compile, it doesn't run. |
 | `estilo` | Checks Google style (cpplint) and compiler warnings. `-f` fixes formatting for you. |
 | `synch` | Updates the managed section of a `.h` file from declarations recognized in its `.cc`. |
+| `syncc` | Generates missing `.cc` definitions from a `.h`, with Doxygen templates. |
 | `ib-config` | Shows and edits your profile: name, email, university, school, degree, subject, year, language. |
 | `ib-update` | Updates to the latest version with one command. |
 

@@ -180,7 +180,7 @@ def parse_header(header_text):
 
 
 def signature_key(signature):
-    match = re.search(r"(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\((.*)\)", signature)
+    match = re.search(r"(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([\s\S]*)\)", signature)
     if not match:
         return re.sub(r"\s+", "", signature)
     owner, name, args = match.groups()

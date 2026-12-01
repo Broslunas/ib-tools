@@ -59,11 +59,15 @@ path = Path("calculos.cc")
 source = path.read_text()
 source = source.replace("int Sumar(const int primero, const int segundo_nuevo) {\n  // TODO\n}",
                         "int Sumar(const int primero, const int segundo_nuevo) {\n  return primero + segundo_nuevo;\n}")
+source = source.replace("int Sumar(const int primero, const int segundo_nuevo) {",
+                        "int Sumar(const int primero,\n             const int segundo_nuevo) {")
 path.write_text(source)
 PY
 "$syncc" calculos.h >/dev/null
 grep -q 'return primero + segundo_nuevo;' calculos.cc
 test "$(grep -c 'Contador::Incrementar()' calculos.cc)" -eq 1
+test "$(grep -c 'Sumar(const int primero' calculos.cc)" -eq 1
+! grep -A2 'Sumar(const int primero' calculos.cc | grep -q '// TODO'
 
 # Las definiciones siguen el orden del header cuando se reordenan después.
 python3 - <<'PY'

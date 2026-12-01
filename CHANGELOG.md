@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.9
+- `syncc` reconoce firmas con argumentos en varias líneas y evita generar plantillas duplicadas sobre implementaciones existentes, incluidas las creadas por `genmake`.
+
 ## 1.4.8
 - `syncc` mantiene las definiciones en el orden del `.h`, incluso al reordenarlas después, conserva las implementaciones manuales y deja la cabecera del archivo al principio del `.cc`.
 

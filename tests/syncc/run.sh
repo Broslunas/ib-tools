@@ -28,6 +28,7 @@ class Contador {
  private:
   int Interno() const;
   int valor_;
+  int respaldo_;
 };
 
 #endif
@@ -48,6 +49,21 @@ grep -q 'Contador::operator+(const Contador& otro) const' calculos.cc
 grep -q '  // TODO' calculos.cc
 ! grep -q 'return {};' calculos.cc
 ! grep -q 'SYNCC: managed' calculos.cc
+
+# Una implementación de constructor con inicializadores entre llaves debe
+# reconocerse como existente y conservarse, sin generar otro constructor.
+python3 - <<'PY'
+from pathlib import Path
+path = Path("calculos.cc")
+source = path.read_text().replace(
+    "Contador::Contador(const int inicial) {\n  // TODO\n}",
+    "Contador::Contador(const int inicial) : valor_{inicial}, respaldo_{inicial} {}",
+)
+path.write_text(source)
+PY
+"$syncc" calculos.h >/dev/null
+test "$(grep -c 'Contador::Contador(const int inicial)' calculos.cc)" -eq 1
+grep -q 'Contador::Contador(const int inicial) : valor_{inicial}, respaldo_{inicial} {}' calculos.cc
 
 # Los métodos privados no se generan, pero sus implementaciones existentes se
 # conservan porque siguen estando declarados en el encabezado.

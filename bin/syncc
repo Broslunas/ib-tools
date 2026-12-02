@@ -211,11 +211,13 @@ def callable_key(signature):
 def existing_keys(source):
     clean = without_comments(source)
     keys = set()
-    pattern = re.compile(r"(?m)^[ \t]*(?:[\w:<>~,\*&]+\s+)+(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([^{};]*)\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?\{")
+    initializer_list = r":\s*[\w:]+\s*(?:\([^{};]*\)|\{[^{}]*\})\s*(?:,\s*[\w:]+\s*(?:\([^{};]*\)|\{[^{}]*\})\s*)*"
+    initializers = rf"(?:{initializer_list})?"
+    pattern = re.compile(r"(?m)^[ \t]*(?:[\w:<>~,\*&]+\s+)+(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([^{};]*)\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?" + initializers + r"\{")
     for m in pattern.finditer(clean):
         keys.add(signature_key(f"{m.group(1) + '::' if m.group(1) else ''}{m.group(2)}({m.group(3)})"))
     # Constructors and destructors have no return type.
-    pattern = re.compile(r"(?m)^\s*(\w+)::(~?\w+)\s*\(([^{};]*)\)\s*(?:noexcept\s*)?\{")
+    pattern = re.compile(r"(?m)^\s*(\w+)::(~?\w+)\s*\(([^{};]*)\)\s*(?:noexcept\s*)?" + initializers + r"\{")
     for m in pattern.finditer(clean):
         keys.add(signature_key(f"{m.group(1)}::{m.group(2)}({m.group(3)})"))
     return keys
@@ -224,9 +226,15 @@ def existing_keys(source):
 def definitions(source):
     """Find out-of-class definitions and their complete source spans."""
     clean = without_comments(source)
+    # Braced member initializers contain braces between the parameter list and
+    # the constructor body. Accept flat brace initializers here so the final
+    # brace is recognized as the body opener instead of treating the
+    # constructor as missing and generating a duplicate.
+    initializer_list = r":\s*[\w:]+\s*(?:\([^{};]*\)|\{[^{}]*\})\s*(?:,\s*[\w:]+\s*(?:\([^{};]*\)|\{[^{}]*\})\s*)*"
+    initializers = rf"({initializer_list})?"
     patterns = [
-        re.compile(r"(?m)^[ \t]*(?:[\w:<>~,*&]+\s+)+(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([^{};]*)\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?\{"),
-        re.compile(r"(?m)^[ \t]*(\w+)::(~?\w+)\s*\(([^{};]*)\)\s*(?:noexcept\s*)?\{"),
+        re.compile(r"(?m)^[ \t]*(?:[\w:<>~,*&]+\s+)+(?:(\w+)::)?(~?\w+|operator\s*(?:\(\)|\[\]|[^\s(]+))\s*\(([^{};]*)\)\s*(?:const\s*)?(?:noexcept\s*)?(?:override\s*)?" + initializers + r"\{"),
+        re.compile(r"(?m)^[ \t]*(\w+)::(~?\w+)\s*\(([^{};]*)\)\s*(?:noexcept\s*)?" + initializers + r"\{"),
     ]
     found = []
     occupied = set()
@@ -237,7 +245,7 @@ def definitions(source):
             if closing < 0 or opening in occupied:
                 continue
             occupied.add(opening)
-            owner, name, args = match.groups()
+            owner, name, args, initializer_list = match.groups()
             key = signature_key(f"{owner + '::' if owner else ''}{name}({args})")
             start = match.start()
             prefix = source[:start]
@@ -250,7 +258,8 @@ def definitions(source):
                     start = comment_start
                 else:
                     comment_text = ""
-            found.append((start, closing + 1, key, source[opening + 1:closing],
+            found.append((start, closing + 1, key, initializer_list or "",
+                          source[opening + 1:closing],
                           comment_text.strip()))
     return sorted(found)
 
@@ -263,12 +272,12 @@ def generated_stub(body, doc):
     return not body and "@brief" in doc
 
 
-def render_definition(signature, doc, body):
+def render_definition(signature, doc, body, initializers=""):
     """Render one definition without adding synchronizer metadata."""
     doc_part = f"{doc.strip()}\n" if doc.strip() else ""
     if body and not body.startswith("\n"):
         body = "\n" + body
-    return f"{doc_part}{signature} {{{body}}}"
+    return f"{doc_part}{signature}{(' ' + initializers.strip()) if initializers else ''} {{{body}}}"
 
 
 def match_definitions(declarations, source_definitions):
@@ -283,7 +292,7 @@ def match_definitions(declarations, source_definitions):
     unmatched_definitions = set(range(len(source_definitions)))
 
     definitions_by_key = {}
-    for index, (_, _, key, _, _) in enumerate(source_definitions):
+    for index, (_, _, key, _, _, _) in enumerate(source_definitions):
         definitions_by_key.setdefault(key, []).append(index)
     for declaration_index, (signature, _, _) in enumerate(declarations):
         candidates = definitions_by_key.get(signature_key(signature), [])
@@ -342,7 +351,7 @@ def main():
     replacements = []
     updated = 0
     deleted = 0
-    for definition_index, (start, stop, _, old_body, old_doc) in enumerate(source_definitions):
+    for definition_index, (start, stop, _, old_initializers, old_body, old_doc) in enumerate(source_definitions):
         declaration_index = matches.get(definition_index)
         if declaration_index is not None:
             signature, doc, body = all_declarations[declaration_index]
@@ -350,9 +359,9 @@ def main():
             # only its declaration-derived signature changes.  Pending stubs
             # are refreshed completely, including their Doxygen template.
             if generated_stub(old_body, old_doc):
-                replacement = render_definition(signature, doc, body)
+                replacement = render_definition(signature, doc, body, old_initializers)
             else:
-                replacement = render_definition(signature, old_doc, old_body)
+                replacement = render_definition(signature, old_doc, old_body, old_initializers)
             if source[start:stop] != replacement:
                 replacements.append((start, stop, replacement))
                 updated += 1
@@ -370,7 +379,7 @@ def main():
     ordered_keys = [signature_key(signature) for signature, _, _ in declarations]
     blocks = {}
     spans = []
-    for start, stop, key, old_body, old_doc in definitions(source):
+    for start, stop, key, old_initializers, old_body, old_doc in definitions(source):
         if key in ordered_keys and key not in blocks:
             blocks[key] = source[start:stop].strip()
             spans.append((start, stop))

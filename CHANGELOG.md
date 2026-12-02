@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.14
+- `syncc` reconoce los constructores con listas de inicialización y evita duplicarlos.
+
 ## 1.4.13
 - `ib-update` consulta la versión instalada y solo descarga el instalador cuando hay una versión más nueva.
 - Si no puede consultar la versión remota, informa del error y no intenta una actualización a ciegas.

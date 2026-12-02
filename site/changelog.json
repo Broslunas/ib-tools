@@ -1,5 +1,6 @@
 {
  "es": [
+  {"v": "1.4.14", "items": ["<code>syncc</code> reconoce constructores con listas de inicialización y evita duplicarlos."]},
   {"v": "1.4.13", "items": ["<code>ib-update</code> consulta la versión primero y solo descarga el instalador cuando hay una versión más nueva."]},
   {"v": "1.4.12", "items": ["<code>syncc</code> actualiza firmas sin duplicar funciones o métodos, conserva el orden del <code>.h</code>, elimina definiciones borradas del encabezado y no deja marcas en el código generado."]},
   {"v": "1.4.11", "items": ["<code>ib-update</code> y el instalador evitan versiones antiguas de GitHub Raw con URLs únicas que saltan cachés intermedias."]},
@@ -21,6 +22,7 @@
   {"v": "1.0.0", "items": ["Primera versión: <code>genmake</code>, <code>run</code> y <code>estilo</code>."]}
  ],
  "en": [
+  {"v": "1.4.14", "items": ["<code>syncc</code> recognizes constructors with member initializer lists and avoids duplicating them."]},
   {"v": "1.4.13", "items": ["<code>ib-update</code> checks the version first and downloads the installer only when a newer version is available."]},
   {"v": "1.4.12", "items": ["<code>syncc</code> updates signatures without duplicating functions or methods, follows <code>.h</code> order, removes definitions deleted from the header, and leaves no markers in generated code."]},
   {"v": "1.4.11", "items": ["<code>ib-update</code> and the installer bypass stale GitHub Raw responses with unique download URLs."]},

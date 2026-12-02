@@ -1,5 +1,9 @@
 # Cambios / Changelog
 
+## 1.4.13
+- `ib-update` consulta la versión instalada y solo descarga el instalador cuando hay una versión más nueva.
+- Si no puede consultar la versión remota, informa del error y no intenta una actualización a ciegas.
+
 ## 1.4.12
 - `syncc` actualiza firmas de funciones y métodos sin duplicarlos, conserva el orden del `.h` y elimina definiciones cuando se borra su declaración.
 - `syncc` no deja marcas ni comentarios propios en los archivos generados.

@@ -20,6 +20,10 @@ url_actualizada() { printf '%s?cachebust=%s-%s-%s' "$1" "$(date +%s)" "$$" "$RAN
 local_v="$estado/version"
 version_local() { cat "$local_v" 2>/dev/null || echo 0; }
 version_remota() { curl -fsSL --max-time 3 "$(url_actualizada "$REPO_RAW/VERSION")" 2>/dev/null | tr -d '[:space:]'; }
+version_mayor() {
+  [[ "$1" =~ ^[0-9]+(\.[0-9]+)*$ && "$2" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+  [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | tail -n 1)" == "$1" && "$1" != "$2" ]]
+}
 
 if [[ "${1:-}" == "--version" || "${1:-}" == "-v" ]]; then
   version_local; exit 0
@@ -42,5 +46,20 @@ if [[ "${1:-}" == "--aviso" ]]; then
 fi
 
 command -v curl >/dev/null || { tr_ 'Hace falta curl (sudo apt install curl).' 'curl is required (sudo apt install curl).' >&2; echo >&2; exit 1; }
-tr_ 'Descargando la última versión...' 'Downloading the latest version...'; echo
+local="$(version_local)"
+remota="$(version_remota || true)"
+if [[ -z "$remota" ]]; then
+  tr_ 'No se pudo consultar la versión remota. Comprueba tu conexión e inténtalo de nuevo.' \
+      'Could not check the remote version. Check your connection and try again.' >&2
+  echo >&2
+  exit 1
+fi
+if ! version_mayor "$remota" "$local"; then
+  tr_ "Ya tienes la última versión ($local). No se descargó nada." \
+      "You already have the latest version ($local). Nothing was downloaded."
+  echo
+  exit 0
+fi
+tr_ "Nueva versión disponible ($remota). Descargando e instalando..." \
+    "New version available ($remota). Downloading and installing..."; echo
 curl -fsSL "$(url_actualizada "$REPO_RAW/install.sh")" | bash -s -- --actualizar

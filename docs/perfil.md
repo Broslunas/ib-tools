@@ -23,7 +23,7 @@ Todo se guarda en `~/.config/ib-tools/config`. Solo afecta a los archivos que cr
 ib-update
 ```
 
-Descarga la última versión del repositorio y reinstala los comandos, conservando tu perfil. Necesita `curl`.
+Consulta primero el número de versión. Solo descarga y reinstala los comandos si el repositorio tiene una versión más nueva; si ya está actualizado, no descarga el instalador. Conserva tu perfil y necesita `curl`.
 
 `genmake` comprueba, como mucho una vez por semana, si hay una versión nueva y te lo recuerda con una línea al terminar. Si no hay internet, no dice nada.
 

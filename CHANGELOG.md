@@ -1,5 +1,9 @@
 # Cambios / Changelog
 
+## 1.4.12
+- `syncc` actualiza firmas de funciones y métodos sin duplicarlos, conserva el orden del `.h` y elimina definiciones cuando se borra su declaración.
+- `syncc` no deja marcas ni comentarios propios en los archivos generados.
+
 ## 1.4.11
 - `ib-update` e instalador evitan versiones antiguas de GitHub Raw usando URLs de descarga únicas para saltarse cachés intermedias.
 

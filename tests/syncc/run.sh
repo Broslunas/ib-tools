@@ -26,6 +26,7 @@ class Contador {
   Contador operator+(const Contador& otro) const;
 
  private:
+  int Interno() const;
   int valor_;
 };
 
@@ -46,6 +47,16 @@ grep -q 'int Contador::Valor() const' calculos.cc
 grep -q 'Contador::operator+(const Contador& otro) const' calculos.cc
 grep -q '  // TODO' calculos.cc
 ! grep -q 'return {};' calculos.cc
+! grep -q 'SYNCC: managed' calculos.cc
+
+# Los métodos privados no se generan, pero sus implementaciones existentes se
+# conservan porque siguen estando declarados en el encabezado.
+cat >> calculos.cc <<'CC'
+
+int Contador::Interno() const {
+  return valor_;
+}
+CC
 
 # Si se cambia el nombre de un parámetro en el header, se actualiza la plantilla.
 sed -i 's/segundo/segundo_nuevo/g' calculos.h
@@ -93,5 +104,42 @@ source = Path("calculos.cc").read_text()
 assert source.index("Contador::Valor() const") < source.index("Contador::Incrementar()")
 assert "return primero + segundo_nuevo;" in source
 PY
+
+# Un método implementado por el usuario también cambia de firma in situ.
+python3 - <<'PY'
+from pathlib import Path
+path = Path("calculos.cc")
+source = path.read_text()
+source = source.replace("int Contador::Valor() const {\n  // TODO\n}",
+                        "int Contador::Valor() const {\n  return 7;\n}")
+path.write_text(source)
+path = Path("calculos.h")
+header = path.read_text().replace("  int Valor() const;", "  long Valor() const;")
+path.write_text(header)
+PY
+"$syncc" calculos.h >/dev/null
+grep -q 'long Contador::Valor() const' calculos.cc
+grep -q 'return 7;' calculos.cc
+! grep -q 'int Contador::Valor() const' calculos.cc
+test "$(grep -c 'Contador::Valor() const' calculos.cc)" -eq 1
+
+# Al retirar declaraciones, también desaparecen sus definiciones gestionadas.
+python3 - <<'PY'
+from pathlib import Path
+path = Path("calculos.h")
+header = path.read_text()
+header = header.replace("int Sumar(const int primero, const long segundo_nuevo);\n\n", "")
+header = header.replace("  void Incrementar();\n", "")
+path.write_text(header)
+PY
+"$syncc" calculos.h >/dev/null
+! grep -q 'Sumar(' calculos.cc
+! grep -q 'Contador::Incrementar()' calculos.cc
+grep -q 'int Contador::Interno() const' calculos.cc
+
+# Una ejecución sin cambios no modifica el resultado.
+cp calculos.cc calculos.cc.expected
+"$syncc" calculos.h >/dev/null
+cmp -s calculos.cc.expected calculos.cc
 
 echo "syncc: caso correcto"

@@ -110,7 +110,7 @@ Para generar las definiciones del `.cc` desde las declaraciones del `.h`, usa `s
 syncc cuadrado.h
 ```
 
-Si solo hay un `.h` en la carpeta, puedes omitir el nombre. El comando conserva las implementaciones que ya has completado y añade las que falten, también para métodos públicos de clases, constructores y destructores. Las plantillas cuyo cuerpo siga teniendo `// TODO` se actualizan cuando cambia el encabezado. Si el `.cc` no existe, lo crea e incluye el encabezado correspondiente. Copia el Doxygen existente o genera comentarios con `TODO` para completar; no añade `@brief`.
+Si solo hay un `.h` en la carpeta, puedes omitir el nombre. El comando conserva los cuerpos de las implementaciones que ya has completado y añade las que falten, también para métodos públicos de clases, constructores y destructores. Si cambia una firma, actualiza esa misma definición (incluidos los métodos) en lugar de crear otra; las definiciones quedan en el orden del `.h`. Si eliminas una declaración, elimina también su definición. Las plantillas cuyo cuerpo siga teniendo `// TODO` se actualizan por completo cuando cambia el encabezado. Si el `.cc` no existe, lo crea e incluye el encabezado correspondiente. Copia el Doxygen existente o genera comentarios con `TODO` para completar; no añade `@brief`.
 
 ## Si un archivo ya existe
 

@@ -1,5 +1,9 @@
 # Cambios / Changelog
 
+## 1.4.15
+- `syncc` añade `@brief` a los comentarios Doxygen y conserva comentarios y cuerpos existentes.
+- `syncc` mantiene las definiciones en el orden del `.h` y ya no las borra al retirar declaraciones.
+
 ## 1.4.14
 - `syncc` reconoce los constructores con listas de inicialización y evita duplicarlos.
 

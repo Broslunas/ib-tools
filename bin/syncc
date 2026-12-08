@@ -24,12 +24,76 @@ def without_comments(text):
 
 
 def doc_before(text, pos):
-    prefix = text[:pos].rstrip()
-    end = prefix.rfind("*/")
-    start = prefix.rfind("/**", 0, end) if end >= 0 else -1
-    if start < 0 or prefix[end + 2:].strip():
-        return ""
-    return prefix[start:end + 2].strip()
+    return source_docs_before(text, pos)[1]
+
+
+def doxygen_spans(text):
+    """Find Doxygen comment spans without mistaking C++ string contents for comments."""
+    spans = []
+    i = 0
+    raw_string = re.compile(r'(?:u8|u|U|L)?R"([^ ()\\\t\r\n]{0,16})\(')
+    while i < len(text):
+        raw = raw_string.match(text, i)
+        if raw:
+            terminator = ")" + raw.group(1) + '"'
+            end = text.find(terminator, raw.end())
+            i = len(text) if end < 0 else end + len(terminator)
+        elif text[i] in ('"', "'"):
+            quote = text[i]
+            i += 1
+            while i < len(text):
+                if text[i] == "\\":
+                    i += 2
+                elif text[i] == quote:
+                    i += 1
+                    break
+                else:
+                    i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+            if text[i:end].startswith(("///", "//!")):
+                start = i
+                group_end = end
+                while group_end < len(text) and text[group_end:group_end + 1] == "\n":
+                    next_start = group_end + 1
+                    next_end = text.find("\n", next_start)
+                    next_end = len(text) if next_end < 0 else next_end
+                    if not re.match(r"^[ \t]*(?:///|//!)", text[next_start:next_end]):
+                        break
+                    group_end = next_end
+                spans.append((start, group_end))
+                i = group_end
+            else:
+                i = end
+        elif text.startswith("/*", i):
+            close = text.find("*/", i + 2)
+            end = len(text) if close < 0 else close + 2
+            if text.startswith(("/**", "/*!"), i):
+                spans.append((i, end))
+            i = end
+        else:
+            i += 1
+    return spans
+
+
+def source_docs_before(text, pos):
+    """Return a contiguous Doxygen block immediately preceding a definition."""
+    prefix = text[:pos]
+    tokens = doxygen_spans(prefix)
+    if not tokens:
+        return pos, ""
+    last = len(tokens) - 1
+    if prefix[tokens[last][1]:].strip():
+        return pos, ""
+    first = last
+    while first > 0 and not prefix[tokens[first - 1][1]:tokens[first][0]].strip():
+        first -= 1
+    start = tokens[first][0]
+    comment = text[start:tokens[last][1]].strip()
+    if "@file" in comment:
+        return pos, ""
+    return start, comment
 
 
 def file_header(text, filename):
@@ -39,6 +103,27 @@ def file_header(text, filename):
         if re.search(r"(?m)^\s*\*\s*@file\b", comment):
             return re.sub(r"(?m)^(\s*\*\s*@file\s+)\S+", rf"\g<1>{filename}", comment, count=1)
     return ""
+
+
+def ensure_brief(comment):
+    """Add a TODO brief without removing or rewriting existing documentation."""
+    if not comment or re.search(r"@brief\b", comment):
+        return comment
+    line_comment = re.match(r"^(\s*(?:///|//!))(.*)$", comment, re.S)
+    if line_comment:
+        return line_comment.group(1) + " @brief TODO" + line_comment.group(2)
+    opening = max(comment.find("/**"), comment.find("/*!"))
+    if opening < 0:
+        return comment
+    insertion = opening + 3
+    return comment[:insertion] + "\n * @brief TODO" + comment[insertion:]
+
+
+def add_briefs(text):
+    """Add briefs to Doxygen comments while leaving C++ literals untouched."""
+    for start, end in reversed(doxygen_spans(text)):
+        text = text[:start] + ensure_brief(text[start:end]) + text[end:]
+    return text
 
 
 def split_parameters(params):
@@ -98,7 +183,7 @@ def make_doc(existing, name, params, returns):
         if missing:
             doc = doc[:-2].rstrip() + "\n" + "\n".join(missing) + "\n */"
         return doc
-    lines = ["/**", " * TODO"]
+    lines = ["/**", " * @brief TODO"]
     lines.extend(f" * @param {param}, TODO" for param in params if param)
     if returns:
         lines.append(" * @return TODO")
@@ -165,14 +250,14 @@ def parse_header(header_text, include_private=False):
                     continue
                 # Map offsets back to the original header to preserve Doxygen.
                 absolute = cm.end() + offset + sm.start()
-                doc = doc_before(header_text, absolute)
+                doc = ensure_brief(doc_before(header_text, absolute))
                 parsed = parse_method(declaration, owner, doc)
                 if parsed:
                     definitions.append((absolute, parsed))
     for sm in re.finditer(r"(?m)^[ \t]*(?:[\w:<>~,\*&]+\s+)+[A-Za-z_]\w*\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?;", clean):
         if any(start <= sm.start() < end for start, end in classes):
             continue
-        doc = doc_before(header_text, sm.start())
+        doc = ensure_brief(doc_before(header_text, sm.start()))
         parsed = parse_method(sm.group().strip()[:-1], None, doc)
         if parsed:
             definitions.append((sm.start(), parsed))
@@ -247,29 +332,84 @@ def definitions(source):
             occupied.add(opening)
             owner, name, args, initializer_list = match.groups()
             key = signature_key(f"{owner + '::' if owner else ''}{name}({args})")
-            start = match.start()
-            prefix = source[:start]
-            comment_end = prefix.rfind("*/")
-            comment_start = prefix.rfind("/**", 0, comment_end) if comment_end >= 0 else -1
-            comment_text = ""
-            if comment_start >= 0 and not prefix[comment_end + 2:].strip():
-                comment_text = prefix[comment_start:comment_end + 2]
-                if "@file" not in comment_text:
-                    start = comment_start
-                else:
-                    comment_text = ""
+            start, comment_text = source_docs_before(source, match.start())
             found.append((start, closing + 1, key, initializer_list or "",
                           source[opening + 1:closing],
                           comment_text.strip()))
     return sorted(found)
 
 
-def generated_stub(body, doc):
-    if body.strip() in ("// TODO", "return {};"):
-        return True
-    # Migrate empty stubs made by earlier syncc versions, identified by their
-    # generated Doxygen brief. Preserve intentionally empty user definitions.
-    return not body and "@brief" in doc
+def generated_body(body):
+    """Whether the function body is still an untouched generated placeholder."""
+    return body.strip() in ("// TODO", "return {};")
+
+
+def reconcile_doc(existing, generated):
+    """Refresh generated Doxygen tags while keeping text the user has written."""
+    if not existing:
+        return generated
+    if not generated:
+        return existing
+
+    # Keep the existing brief and prose. Header-derived parameter names can
+    # change independently, so align @param tags by position and carry over
+    # their descriptions. New parameters receive the generated TODO template.
+    old_tags = list(re.finditer(r"(?m)^(\s*\*\s*@param\s+)(?:\[\w+\]\s+)?([A-Za-z_]\w*)([^\n]*)", existing))
+    new_tags = list(re.finditer(r"(?m)^\s*\*\s*@param\s+(?:\[\w+\]\s+)?([A-Za-z_]\w*)", generated))
+    doc = existing
+    for index, tag in reversed(list(enumerate(old_tags))):
+        if index < len(new_tags):
+            name = new_tags[index].group(1)
+            generated_tag = new_tags[index]
+            generated_line = generated[generated_tag.start():generated.find("\n", generated_tag.end())]
+            old_tail = tag.group(3).strip()
+            if old_tail in ("", ", TODO"):
+                # Replace an untouched TODO with the current header text.
+                doc = doc[:tag.start()] + generated_line + doc[tag.end(3):]
+            else:
+                doc = doc[:tag.start(2)] + name + doc[tag.end(2):]
+        elif tag.group(3).strip() in ("", ", TODO"):
+            # Drop only an unfinished generated tag for a removed parameter.
+            line_start = doc.rfind("\n", 0, tag.start()) + 1
+            line_end = doc.find("\n", tag.end())
+            if line_end < 0:
+                line_end = len(doc)
+            else:
+                line_end += 1
+            doc = doc[:line_start] + doc[line_end:]
+
+    current_count = len(old_tags)
+    missing_tags = [generated[tag.start():generated.find("\n", tag.end())].strip()
+                    for tag in new_tags[current_count:]]
+    if missing_tags:
+        close = doc.rfind("*/")
+        if close >= 0:
+            doc = doc[:close].rstrip() + "\n" + "\n".join(missing_tags) + "\n " + doc[close:]
+
+    old_brief = re.search(r"(?m)^(\s*\*\s*)([^@\n][^\n]*)", doc)
+    new_brief = re.search(r"(?m)^\s*\*\s*([^@\n][^\n]*)", generated)
+    if old_brief and old_brief.group(2).strip() == "TODO" and new_brief:
+        doc = doc[:old_brief.start(2)] + new_brief.group(1).strip() + doc[old_brief.end(2):]
+
+    # Keep a written return description. Add the generated tag only when the
+    # header now returns a value and the existing comment has no return tag.
+    old_return = re.search(r"(?m)^\s*\*\s*@return\b[^\n]*", doc)
+    new_return = re.search(r"(?m)^\s*\*\s*@return\b[^\n]*", generated)
+    if old_return and old_return.group().strip() in ("* @return", "* @return TODO") and new_return:
+        doc = doc[:old_return.start()] + new_return.group().strip() + doc[old_return.end():]
+    elif old_return and old_return.group().strip() in ("* @return", "* @return TODO") and not new_return:
+        line_start = doc.rfind("\n", 0, old_return.start()) + 1
+        line_end = doc.find("\n", old_return.end())
+        if line_end < 0:
+            line_end = len(doc)
+        else:
+            line_end += 1
+        doc = doc[:line_start] + doc[line_end:]
+    elif new_return and not old_return:
+        close = doc.rfind("*/")
+        if close >= 0:
+            doc = doc[:close].rstrip() + "\n" + new_return.group().strip() + "\n " + doc[close:]
+    return doc
 
 
 def render_definition(signature, doc, body, initializers=""):
@@ -339,7 +479,10 @@ def main():
     source_path = header.with_suffix(".cc")
     header_text = header.read_text()
     source = source_path.read_text() if source_path.exists() else ""
-    header_comment = file_header(source, source_path.name) or file_header(header_text, source_path.name)
+    original_source = source
+    header_comment = ensure_brief(
+        file_header(source, source_path.name) or file_header(header_text, source_path.name)
+    )
     if not source:
         source = f'{header_comment}\n\n#include "{header.name}"\n' if header_comment else f'#include "{header.name}"\n'
     declarations = parse_header(header_text)
@@ -350,71 +493,69 @@ def main():
     matches, _, _ = match_definitions(all_declarations, source_definitions)
     replacements = []
     updated = 0
-    deleted = 0
     for definition_index, (start, stop, _, old_initializers, old_body, old_doc) in enumerate(source_definitions):
         declaration_index = matches.get(definition_index)
         if declaration_index is not None:
             signature, doc, body = all_declarations[declaration_index]
-            # A completed implementation keeps its own documentation and body;
-            # only its declaration-derived signature changes.  Pending stubs
-            # are refreshed completely, including their Doxygen template.
-            if generated_stub(old_body, old_doc):
-                replacement = render_definition(signature, doc, body, old_initializers)
-            else:
-                replacement = render_definition(signature, old_doc, old_body, old_initializers)
+            # Existing comments and bodies belong to the author. Do not refresh
+            # generated-looking TODOs: a person may have edited them by hand.
+            merged_doc = ensure_brief(old_doc)
+            replacement = render_definition(signature, merged_doc, old_body, old_initializers)
             if source[start:stop] != replacement:
                 replacements.append((start, stop, replacement))
                 updated += 1
-        else:
-            # Without persistent markers, the .h is the source of truth: an
-            # out-of-class definition without a matching declaration is stale.
-            replacements.append((start, stop, ""))
-            deleted += 1
     for start, stop, replacement in reversed(replacements):
         source = source[:start] + replacement + source[stop:]
 
-    # Keep header-declared definitions together in the same order as their
-    # declarations. This also moves existing implementations when declarations
-    # are reordered later, while retaining each implementation body and doc.
-    ordered_keys = [signature_key(signature) for signature, _, _ in declarations]
-    blocks = {}
-    spans = []
-    for start, stop, key, old_initializers, old_body, old_doc in definitions(source):
-        if key in ordered_keys and key not in blocks:
-            blocks[key] = source[start:stop].strip()
-            spans.append((start, stop))
-    for start, stop in reversed(spans):
-        source = source[:start] + source[stop:]
+    # Reorder recognized definitions by header order, moving each complete
+    # source slice as-is. Unmatched definitions remain in their original slots.
+    header_order = {signature_key(signature): index
+                    for index, (signature, _, _) in enumerate(all_declarations)}
+    existing = definitions(source)
+    slots = [index for index, item in enumerate(existing) if item[2] in header_order]
+    sorted_indexes = sorted(slots, key=lambda index: (header_order[existing[index][2]], index))
+    if slots:
+        reordered = list(existing)
+        for slot, source_index in zip(slots, sorted_indexes):
+            reordered[slot] = existing[source_index]
+        chunks = []
+        cursor = 0
+        for (start, stop, *_), item in zip(existing, reordered):
+            chunks.append(source[cursor:start])
+            chunks.append(source[item[0]:item[1]])
+            cursor = stop
+        chunks.append(source[cursor:])
+        source = "".join(chunks)
 
-    # Keep the file-level comment at byte zero even after moving definitions.
-    header_match = next((m for m in re.finditer(r"/\*\*[\s\S]*?\*/", source)
-                         if re.search(r"(?m)^\s*\*\s*@file\b", m.group())), None)
-    if header_match:
-        current_header = file_header(header_match.group(), source_path.name)
-        source = source[:header_match.start()] + source[header_match.end():]
-        source = current_header + "\n\n" + source.lstrip()
-    elif header_comment:
-        source = header_comment + "\n\n" + source.lstrip()
+    # Keep all text outside localized signature edits, additive briefs, and
+    # exact definition-block moves unchanged.
+    if not any(re.search(r"(?m)^\s*\*\s*@file\b", m.group())
+               for m in re.finditer(r"/\*\*[\s\S]*?\*/", source)) and header_comment:
+        source = header_comment + "\n\n" + source
 
     generated = []
     new_count = 0
+    present_keys = {item[2] for item in definitions(source)}
     for signature, doc, body in declarations:
         key = signature_key(signature)
-        if key in blocks:
-            generated.append(blocks[key])
-        else:
+        if key not in present_keys:
             generated.append(render_definition(signature, doc, body))
             new_count += 1
     if generated:
         include = f'#include "{header.name}"'
         if include not in source:
-            source = include + "\n\n" + source.lstrip()
-        source = source.rstrip() + "\n\n" + "\n\n".join(generated) + "\n"
-    if source_path.exists() and not generated and not updated and not deleted:
+            source = include + "\n\n" + source
+        source += ("\n" if source.endswith("\n") else "\n\n") + "\n\n".join(generated) + "\n"
+
+    # Apply the requested @brief rule additively to every Doxygen block in the
+    # .cc, including file-level and hand-written comments. Existing text stays.
+    source = add_briefs(source)
+
+    if source_path.exists() and source == original_source:
         print(f"Sin cambios: {source_path}")
         return 0
     source_path.write_text(source)
-    print(f"Actualizado: {source_path} ({new_count} nuevas, {updated} definiciones actualizadas, {deleted} eliminadas)")
+    print(f"Actualizado: {source_path} ({new_count} nuevas, {updated} definiciones actualizadas, 0 eliminadas)")
     return 0
 
 

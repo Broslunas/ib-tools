@@ -20,5 +20,6 @@ tests/syncc/run.sh ~/.local/bin/syncc
 ```
 
 El caso comprueba la creación del `.cc`, funciones libres, métodos, constructor,
-sobrecarga de operadores, actualización de etiquetas `TODO` y conservación de
-una implementación manual.
+sobrecarga de operadores, `@brief` en comentarios Doxygen y conservación de los
+comentarios y cuerpos manuales. Las definiciones existentes no se borran ni se
+mueven al retirar declaraciones y siguen el orden del `.h` al reordenarlas.

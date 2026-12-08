@@ -1,5 +1,6 @@
 {
  "es": [
+  {"v": "1.4.15", "items": ["<code>syncc</code> añade <code>@brief</code> a los comentarios Doxygen y conserva los comentarios y cuerpos existentes.", "<code>syncc</code> mantiene las definiciones en el orden del <code>.h</code> y ya no las borra al retirar declaraciones."]},
   {"v": "1.4.14", "items": ["<code>syncc</code> reconoce constructores con listas de inicialización y evita duplicarlos."]},
   {"v": "1.4.13", "items": ["<code>ib-update</code> consulta la versión primero y solo descarga el instalador cuando hay una versión más nueva."]},
   {"v": "1.4.12", "items": ["<code>syncc</code> actualiza firmas sin duplicar funciones o métodos, conserva el orden del <code>.h</code>, elimina definiciones borradas del encabezado y no deja marcas en el código generado."]},
@@ -22,6 +23,7 @@
   {"v": "1.0.0", "items": ["Primera versión: <code>genmake</code>, <code>run</code> y <code>estilo</code>."]}
  ],
  "en": [
+  {"v": "1.4.15", "items": ["<code>syncc</code> adds <code>@brief</code> to Doxygen comments and preserves existing comments and function bodies.", "<code>syncc</code> keeps definitions in <code>.h</code> order and no longer deletes them when declarations are removed."]},
   {"v": "1.4.14", "items": ["<code>syncc</code> recognizes constructors with member initializer lists and avoids duplicating them."]},
   {"v": "1.4.13", "items": ["<code>ib-update</code> checks the version first and downloads the installer only when a newer version is available."]},
   {"v": "1.4.12", "items": ["<code>syncc</code> updates signatures without duplicating functions or methods, follows <code>.h</code> order, removes definitions deleted from the header, and leaves no markers in generated code."]},

@@ -96,6 +96,13 @@ PY
 echo "syncc"
 prueba "genera y actualiza las plantillas pendientes" "$raiz/tests/syncc/run.sh" "$raiz/bin/syncc"
 
+echo "ib-update"
+prueba "--force reinstala sin VERSION remota" "$raiz/tests/ib-update/run.sh" "$raiz/bin/ib-update"
+
+echo "instalador"
+prueba "instala los comandos" "$raiz/install.sh" --actualizar
+[[ -x "$HOME/.local/bin/unsyncc" ]] && ok "instala unsyncc" || mal "instala unsyncc"
+
 echo "genmake -y"
 t="$(mktemp -d)"; cd "$t"
 prueba "crea archivos" genmake cuadrado -y

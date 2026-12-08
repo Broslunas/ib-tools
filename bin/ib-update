@@ -3,7 +3,9 @@
 # ib-update: updates ib-tools to the latest version.
 #
 #   ib-update            descarga e instala la última versión
+#   ib-update --force    reinstala siempre, aunque no se pueda consultar VERSION
 #   ib-update --version  muestra la versión instalada
+#   ib-update --help     muestra estas opciones
 #   ib-update --aviso    (interno) avisa si hay versión nueva, como mucho 1 vez/semana
 
 set -euo pipefail
@@ -28,6 +30,14 @@ version_mayor() {
 if [[ "${1:-}" == "--version" || "${1:-}" == "-v" ]]; then
   version_local; exit 0
 fi
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  tr_ 'Uso: ib-update [--force|--version|--help]' 'Usage: ib-update [--force|--version|--help]'
+  echo
+  tr_ '  --force    reinstala aunque VERSION ya esté al día o no responda' \
+      '  --force    reinstall even if VERSION is current or unavailable'
+  echo
+  exit 0
+fi
 
 if [[ "${1:-}" == "--aviso" ]]; then
   command -v curl >/dev/null || exit 0
@@ -45,7 +55,22 @@ if [[ "${1:-}" == "--aviso" ]]; then
   exit 0
 fi
 
+force=0
+if [[ "${1:-}" == "--force" ]]; then
+  force=1
+elif [[ -n "${1:-}" ]]; then
+  tr_ 'Uso: ib-update [--force|--version]' 'Usage: ib-update [--force|--version]' >&2
+  echo >&2
+  exit 2
+fi
+
 command -v curl >/dev/null || { tr_ 'Hace falta curl (sudo apt install curl).' 'curl is required (sudo apt install curl).' >&2; echo >&2; exit 1; }
+if [[ $force -eq 1 ]]; then
+  tr_ 'Reinstalando la versión disponible de ib-tools...' \
+      'Reinstalling the available ib-tools version...'; echo
+  curl -fsSL "$(url_actualizada "$REPO_RAW/install.sh")" | bash -s -- --actualizar
+  exit $?
+fi
 local="$(version_local)"
 remota="$(version_remota || true)"
 if [[ -z "$remota" ]]; then

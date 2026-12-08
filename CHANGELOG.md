@@ -1,5 +1,10 @@
 # Cambios / Changelog
 
+## 1.4.16
+- `syncc` guarda hasta cinco copias previas del `.cc`; `unsyncc` permite restaurarlas.
+- `ib-update --force` reinstala aunque `VERSION` no se pueda consultar o ya indique la versión actual.
+- `syncc` elimina el `TODO` redundante debajo de `@brief TODO`.
+
 ## 1.4.15
 - `syncc` añade `@brief` a los comentarios Doxygen y conserva comentarios y cuerpos existentes.
 - `syncc` mantiene las definiciones en el orden del `.h` y ya no las borra al retirar declaraciones.

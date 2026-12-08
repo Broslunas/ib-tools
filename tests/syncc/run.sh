@@ -3,6 +3,7 @@
 set -euo pipefail
 
 syncc="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../bin" && pwd)/syncc}"
+unsyncc="$(dirname "$syncc")/unsyncc"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
@@ -21,6 +22,12 @@ cat > calculos.h <<'H'
  * @param primero primer valor escrito en el encabezado
  */
 int Sumar(const int primero, const int segundo);
+
+/**
+ * @brief TODO
+ * TODO
+ */
+void Reset();
 
 class Contador {
  public:
@@ -45,6 +52,7 @@ head -n 3 calculos.cc | grep -q 'Universidad de Ejemplo'
 head -n 4 calculos.cc | grep -q '@file calculos.cc'
 head -n 5 calculos.cc | grep -q '@brief TODO'
 grep -q 'int Sumar(const int primero, const int segundo)' calculos.cc
+grep -q 'void Reset()' calculos.cc
 grep -q '@param segundo, TODO' calculos.cc
 grep -q '@return TODO' calculos.cc
 grep -q '@brief TODO' calculos.cc
@@ -60,6 +68,7 @@ from pathlib import Path
 import re
 comments = re.findall(r"/\*\*[\s\S]*?\*/", Path("calculos.cc").read_text())
 assert comments and all("@brief" in comment for comment in comments)
+assert not re.search(r"@brief TODO\s*\n\s*\*\s+TODO(?:\s*\n)", Path("calculos.cc").read_text())
 PY
 ! grep -q 'return {};' calculos.cc
 ! grep -q 'SYNCC: managed' calculos.cc
@@ -198,5 +207,48 @@ grep -q 'int Contador::Interno() const' calculos.cc
 cp calculos.cc calculos.cc.expected
 "$syncc" calculos.h >/dev/null
 cmp -s calculos.cc.expected calculos.cc
+
+# syncc crea snapshots antes de modificar el .cc, conserva cinco y unsyncc
+# permite recuperar snapshots sucesivos.
+cat > version.h <<'H'
+long Version(int value);
+H
+cat > version.cc <<'CC'
+int Version(int value) {
+  return value;
+}
+CC
+cp version.cc version.before
+"$syncc" version.h >/dev/null
+test "$(find .syncc-backups/version.cc -maxdepth 1 -type f -name '*.cc' | wc -l)" -eq 1
+"$unsyncc" version.cc >/dev/null
+cmp -s version.before version.cc
+for type in long int long int long int; do
+  printf '%s Version(int value);\n' "$type" > version.h
+  "$syncc" version.h >/dev/null
+done
+test "$(find .syncc-backups/version.cc -maxdepth 1 -type f -name '*.cc' | wc -l)" -eq 5
+"$unsyncc" version.cc >/dev/null
+grep -q '^long Version(int value)' version.cc
+"$unsyncc" version.cc >/dev/null
+grep -q '^int Version(int value)' version.cc
+
+# Si no se puede guardar una copia, syncc aborta sin tocar el .cc.
+cat > bloqueado.h <<'H'
+long Bloqueado();
+H
+cat > bloqueado.cc <<'CC'
+int Bloqueado() {
+  return 3;
+}
+CC
+cp bloqueado.cc bloqueado.expected
+mkdir -p .syncc-backups
+printf 'colisión de ruta\n' > .syncc-backups/bloqueado.cc
+if "$syncc" bloqueado.h >/dev/null 2>&1; then
+  echo "syncc debía abortar sin crear la copia" >&2
+  exit 1
+fi
+cmp -s bloqueado.expected bloqueado.cc
 
 echo "syncc: caso correcto"

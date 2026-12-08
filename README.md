@@ -18,8 +18,9 @@ Comandos para ahorrarte trabajo repetitivo en las prácticas de programación en
 | `estilo` | Revisa el estilo de Google (cpplint) y los avisos del compilador. Con `-f` corrige el formato solo. |
 | `synch` | Actualiza la sección gestionada del `.h` con declaraciones reconocidas en el `.cc`. |
 | `syncc` | Genera en el `.cc` las definiciones que falten a partir del `.h`, con plantillas Doxygen. |
+| `unsyncc` | Restaura una copia anterior del `.cc` creada por `syncc` (hasta 5 copias). |
 | `ib-config` | Muestra y cambia tu perfil: nombre, correo, universidad, centro, titulación, asignatura, curso e idioma. |
-| `ib-update` | Se actualiza a la última versión con un solo comando. |
+| `ib-update` | Actualiza a la última versión; `--force` reinstala aunque no pueda consultar la versión. |
 
 ## Instalación rápida
 

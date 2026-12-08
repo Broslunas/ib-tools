@@ -17,3 +17,5 @@ ib-update
 ```
 
 Checks the version first, and downloads and reinstalls the commands only when a newer version is available. If already current, it does not download the installer. Keeps your profile and requires `curl`. `genmake` checks at most once a week and prints one line when a new version exists; silent without internet.
+
+`ib-update --force` downloads and reinstalls the available version even when the installed version appears current or the remote `VERSION` check fails.

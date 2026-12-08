@@ -28,3 +28,5 @@ Consulta primero el número de versión. Solo descarga y reinstala los comandos 
 `genmake` comprueba, como mucho una vez por semana, si hay una versión nueva y te lo recuerda con una línea al terminar. Si no hay internet, no dice nada.
 
 `ib-update --version` muestra la versión instalada.
+
+`ib-update --force` descarga y reinstala la versión disponible aunque la versión instalada parezca actual o no se pueda consultar `VERSION`.

@@ -13,7 +13,7 @@
 set -euo pipefail
 
 REPO_RAW="https://raw.githubusercontent.com/Broslunas/ib-tools/main"
-COMANDOS=(genmake nuevo run estilo synch syncc ib-config ib-update)
+COMANDOS=(genmake nuevo run estilo synch syncc unsyncc ib-config ib-update)
 url_actualizada() { printf '%s?cachebust=%s-%s-%s' "$1" "$(date +%s)" "$$" "$RANDOM"; }
 
 bin="$HOME/.local/bin"

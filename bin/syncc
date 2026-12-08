@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Generate missing C++ definitions from declarations in a header."""
 import argparse
+import os
 import pathlib
 import re
+import shutil
 import sys
+import time
 
 
 def matching(text, start, left="{", right="}"):
@@ -106,8 +109,16 @@ def file_header(text, filename):
 
 
 def ensure_brief(comment):
-    """Add a TODO brief without removing or rewriting existing documentation."""
-    if not comment or re.search(r"@brief\b", comment):
+    """Add a TODO brief and remove only the duplicate legacy TODO line."""
+    if not comment:
+        return comment
+    # Older templates left a duplicate plain TODO directly below the brief.
+    comment = re.sub(
+        r"(?m)^([ \t]*\*[ \t]*@brief[ \t]+TODO)[ \t]*\r?\n[ \t]*\*[ \t]+TODO[ \t]*(?=\r?\n|$)",
+        r"\1",
+        comment,
+    )
+    if re.search(r"@brief\b", comment):
         return comment
     line_comment = re.match(r"^(\s*(?:///|//!))(.*)$", comment, re.S)
     if line_comment:
@@ -420,6 +431,29 @@ def render_definition(signature, doc, body, initializers=""):
     return f"{doc_part}{signature}{(' ' + initializers.strip()) if initializers else ''} {{{body}}}"
 
 
+def backup_directory(source_path):
+    return source_path.parent / ".syncc-backups" / source_path.name
+
+
+def save_backup(source_path):
+    """Save the current source, keeping the five most recent snapshots."""
+    directory = backup_directory(source_path)
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = f"{time.time_ns():020d}"
+    backup = directory / f"{stamp}.cc"
+    temporary = directory / f".{stamp}.tmp"
+    try:
+        shutil.copy2(source_path, temporary)
+        os.replace(temporary, backup)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+    snapshots = sorted(directory.glob("*.cc"), reverse=True)
+    for old in snapshots[5:]:
+        old.unlink()
+    (directory / ".restored-count").write_text("0\n")
+
+
 def match_definitions(declarations, source_definitions):
     """Pair header declarations with source definitions.
 
@@ -554,6 +588,13 @@ def main():
     if source_path.exists() and source == original_source:
         print(f"Sin cambios: {source_path}")
         return 0
+    if source_path.exists():
+        try:
+            save_backup(source_path)
+        except OSError as error:
+            print(f"No se pudo guardar una copia de {source_path}; no se modificó el archivo: {error}",
+                  file=sys.stderr)
+            return 1
     source_path.write_text(source)
     print(f"Actualizado: {source_path} ({new_count} nuevas, {updated} definiciones actualizadas, 0 eliminadas)")
     return 0

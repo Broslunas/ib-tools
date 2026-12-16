@@ -1,5 +1,8 @@
 # Cambios / Changelog
 
+## 1.4.17
+- `syncc` omite los valores por defecto de los parámetros en definiciones generadas en el `.cc`.
+
 ## 1.4.16
 - `syncc` guarda hasta cinco copias previas del `.cc`; `unsyncc` permite restaurarlas.
 - `ib-update --force` reinstala aunque `VERSION` no se pueda consultar o ya indique la versión actual.

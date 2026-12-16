@@ -153,6 +153,19 @@ def split_parameters(params):
     return result
 
 
+def without_default_argument(param):
+    """Remove a parameter's top-level default value for an out-of-line definition."""
+    depth = 0
+    for i, char in enumerate(param):
+        if char in "(<[":
+            depth += 1
+        elif char in ")>]":
+            depth -= 1
+        elif char == "=" and depth == 0:
+            return param[:i].rstrip()
+    return param.strip()
+
+
 def parameter_name(param):
     param = re.sub(r"\s*=\s*.+$", "", param).strip()
     if param in ("", "void", "..."):
@@ -227,7 +240,10 @@ def parse_method(declaration, owner=None, doc=""):
     returns = bool(return_type and return_type.strip() != "void")
     doc = make_doc(doc, name, param_names, returns)
     qual = " " + qualifiers.strip() if qualifiers.strip() else ""
-    signature = f"{return_type.strip() + ' ' if return_type else ''}{owner + '::' if owner else ''}{name}({args.strip()}){qual}"
+    definition_args = ", ".join(
+        without_default_argument(param) for param in params
+    )
+    signature = f"{return_type.strip() + ' ' if return_type else ''}{owner + '::' if owner else ''}{name}({definition_args}){qual}"
     body = "  // TODO\n"
     return signature, doc, body
 
